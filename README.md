@@ -52,6 +52,7 @@ Depois acesse http://127.0.0.1:8765. O painel escuro no canto inferior direito t
 | Correção de documento | `/?capture&s=correcao#/documentos/corrigir/renda` |
 | Avisos | `/?capture&s=correcao#/avisos` |
 | Bolsa ativa | `/?capture&s=bolsa#/bolsa` |
+| Envio de entrega da bolsa | `/?capture&s=bolsa#/bolsa/enviar/hist1` |
 | Perfil | `/?capture&s=correcao#/perfil` |
 
 As versões para celular usam as mesmas URLs com a janela em 390 px de largura (Início, Página do processo e Meus documentos).
@@ -61,5 +62,5 @@ As versões para celular usam as mesmas URLs com a janela em 390 px de largura (
 1. **Enviar a inscrição** (`revisao`): Revisão → Resolver → enviar comprovante → Enviar inscrição → protocolo.
 2. **Corrigir um documento** (`correcao`): Início → Resolver → enviar novo arquivo → Início atualizado.
 3. **Acompanhar durante a espera** (`aguardando`): Início "Tudo em dia" → processo → histórico.
-4. **Verificar elegibilidade e retomar** (`inscricao`): Programas → Behring Scholars → Continuar inscrição.
-5. **Bolsa ativa** (`bolsa`): Início → Bolsa → enviar entrega.
+4. **Verificar elegibilidade e retomar** (`inscricao`): Programas → Ver detalhes e requisitos (Behring Scholars) → Continuar inscrição.
+5. **Bolsa ativa** (`bolsa`): Início → Enviar → escolher o arquivo → Enviar entrega → Bolsa atualizada.

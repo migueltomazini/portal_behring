@@ -212,7 +212,7 @@ function tasks() {
     }
   }
   if (state.entregas) {
-    for (const e of state.entregas) if (e.status === 'todo') t.push({ tone: 'todo', icon: 'upload', titulo: `Enviar ${e.nome.toLowerCase()}`, programa: 'Bolsa Behring Scholars', detalhe: 'Entrega periódica da bolsa', prazo: e.prazo, acao: 'Enviar', href: '#/bolsa' });
+    for (const e of state.entregas) if (e.status === 'todo') t.push({ tone: 'todo', icon: 'upload', titulo: `Enviar ${e.nome.toLowerCase()}`, programa: 'Bolsa Behring Scholars', detalhe: 'Entrega periódica da bolsa', prazo: e.prazo, acao: 'Enviar', href: `#/bolsa/enviar/${e.id}` });
   }
   const order = p => daysLeft[p] ?? 99;
   return t.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || order(a.prazo) - order(b.prazo));
@@ -256,7 +256,7 @@ function notices() {
     n.push({ id: 'c1', icon: 'alert', titulo: 'Correção solicitada: comprovante de renda', texto: 'A foto enviada está desfocada. Envie um novo arquivo até 13/11/2026.', data: '05/11/2026' });
     n.push({ id: 'c2', icon: 'check', titulo: 'Histórico escolar aprovado', texto: 'O documento foi aprovado na análise documental.', data: '04/11/2026' });
     n.push({ id: 'c3', icon: 'upload', titulo: 'Novo documento pedido: comprovante de matrícula', texto: 'Envie até 20/11/2026.', data: '04/11/2026' });
-    n.push({ id: 'c4', icon: 'check', titulo: 'Inscrição recebida', texto: 'Protocolo BS-2027-0198.', data: '28/10/2026' });
+    n.push({ id: 'c4', icon: 'check', titulo: 'Inscrição recebida', texto: `Protocolo ${state.insc.protocolo}.`, data: state.insc.enviadaEm });
   }
   n.push({ id: 'g1', icon: 'megaphone', titulo: 'Behring Founders 2027: inscrições abertas', texto: 'Inscrições até 30/11/2026.', data: '10/10/2026' });
   n.push({ id: 'g2', icon: 'calendar', titulo: 'Lembrete: inscrições do Behring Scholars terminam em 15/11', texto: 'Seu progresso está salvo. Continue de onde parou.', data: '01/10/2026' });
@@ -333,7 +333,7 @@ function trail(etapas, stage, { attention = false, flag = '', compact = false } 
   }).join('')}</ol>`;
 }
 const SCHOLARS_STEPS = () => [
-  ['Inscrição', state.insc.status === 'andamento' ? 'até 15/11' : 'Enviada 28/10'],
+  ['Inscrição', state.insc.status === 'andamento' ? 'até 15/11' : `Enviada ${state.insc.enviadaEm.slice(0, 5)}`],
   ['Análise documental', 'até 20/11'], ['Triagem', 'Dezembro'], ['Entrevista', 'Janeiro'], ['Resultado', 'Fevereiro'],
 ];
 
@@ -428,7 +428,8 @@ function screenProgramas() {
         <p style="margin:0">${p.resumo}</p>
         <p class="small muted" style="margin:0">${p.situacao === 'abertas' ? `Inscrições até ${p.ate}` : `Inscrições abrem em ${p.ate}`}</p>
         <div class="prog-actions">
-          ${m ? `<a class="btn btn-primary btn-block" href="${m.href}">${m.cta}</a>`
+          ${m ? `<a class="btn btn-primary btn-block" href="${m.href}">${m.cta}</a>
+            <a class="btn btn-secondary btn-block" href="#/programas/${id}">Ver detalhes e requisitos<span class="sr-only">: ${p.nome}</span></a>`
             : `<a class="btn btn-secondary btn-block" href="#/programas/${id}">Ver detalhes e requisitos<span class="sr-only">: ${p.nome}</span></a>`}</div>
       </div></article>`;
   };
@@ -651,13 +652,19 @@ function screenHistorico() {
   const ev = [];
   const r = state.docs.renda;
   if (state.insc.status === 'bolsa') ev.push(['15/02/2027', 'Candidatura aprovada — bolsa ativa', '', 'done']);
-  if (r.status === 'wait' && state.insc.status === 'enviada') ev.push([state.scenario === 'aguardando' ? '07/11/2026' : state.today, 'Correção enviada: comprovante de renda', r.arquivo, 'wait']);
-  if (state.insc.status !== 'andamento') {
+  // Inscrição enviada durante o teste (cenário de inscrição): só os eventos que já aconteceram até a data simulada.
+  const fresh = state.scenario === 'inscricao';
+  if (fresh && state.insc.status === 'enviada') {
+    ev.push([state.insc.enviadaEm, 'Comprovante de renda enviado', r.arquivo, 'wait']);
+    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
+  }
+  if (!fresh && r.status === 'wait' && state.insc.status === 'enviada') ev.push([state.scenario === 'aguardando' ? '07/11/2026' : state.today, 'Correção enviada: comprovante de renda', r.arquivo, 'wait']);
+  if (!fresh && state.insc.status !== 'andamento') {
     ev.push(['05/11/2026', 'Correção solicitada: comprovante de renda', 'Motivo: a foto enviada está desfocada.', 'fix']);
     ev.push(['04/11/2026', 'Histórico escolar aprovado', 'Historico_escolar_EM.pdf', 'done']);
     ev.push(['04/11/2026', 'Documento pedido: comprovante de matrícula', 'Prazo: 20/11/2026', 'todo']);
     ev.push(['29/10/2026', 'Documento de identidade aprovado', 'RG_Kira_Almeida.pdf', 'done']);
-    ev.push(['28/10/2026', 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
+    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
   }
   ev.push(['20/10/2026', 'Etapa 1 da inscrição concluída', 'Dados pessoais', 'done']);
   ev.push(['15/10/2026', 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
@@ -748,7 +755,7 @@ function screenCorrigir(id) {
         <li class="info"><span class="mark">${icon('file')}</span><div><strong>PDF ou foto nítida</strong><div class="small muted">Sem reflexos, sombras ou cortes nas bordas</div></div></li>
         <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Até ${info.max} MB</strong><div class="small muted">Se o PDF estiver maior, divida em partes ou comprima</div></div></li>
         <li class="info"><span class="mark">${icon('eye')}</span><div><strong>Nomes e valores visíveis</strong><div class="small muted">Todas as páginas, de todos os moradores da casa</div></div></li></ul></div>`, { id: 'cc-t' })}
-      ${panel('Arquivo anterior', `<div class="panel-body"><div class="file-row">${icon('file')}<div><strong>${d.arquivo}</strong><div class="small muted">Enviado em 28/10/2026 · recusado</div></div><span class="spacer"></span>${status('fix', 'Corrigir')}</div></div>`, { id: 'aa-t' })}
+      ${panel('Arquivo anterior', `<div class="panel-body"><div class="file-row">${icon('file')}<div><strong>${d.arquivo}</strong><div class="small muted">Enviado em ${state.insc.enviadaEm} · recusado</div></div><span class="spacer"></span>${status('fix', 'Corrigir')}</div></div>`, { id: 'aa-t' })}
     </div>
       ${panel('Enviar o novo arquivo', `<div class="panel-body">
         ${pick ? fileRow(pick, `fix-${id}`) : dropzone(`fix-${id}`, true)}
@@ -777,7 +784,7 @@ function screenBolsa() {
   }
   const e = state.entregas, done = e.filter(x => x.status === 'done').length;
   const rows = e.map(x => x.status === 'todo'
-    ? taskRow({ tone: 'todo', icon: 'upload', titulo: x.nome, programa: 'Entrega periódica', prazo: x.prazo, acao: 'Enviar', href: '#/bolsa', detalhe: 'PDF emitido pela universidade' }).replace('href="#/bolsa"', 'href="#/bolsa" data-action="deliver" data-id="' + x.id + '"')
+    ? taskRow({ tone: 'todo', icon: 'upload', titulo: x.nome, programa: 'Entrega periódica', prazo: x.prazo, acao: 'Enviar', href: `#/bolsa/enviar/${x.id}`, detalhe: 'PDF emitido pela universidade' })
     : `<article class="task tone-${x.status === 'future' ? 'wait' : 'done'}"><span class="icon-badge">${icon(x.status === 'future' ? 'calendar' : 'check', 'ico-l')}</span><div><h3>${x.nome}</h3><div class="meta">${x.data}</div></div>${status(x.status, x.label)}</article>`).join('');
   return layout('inicio', `<div class="grid-2"><div>
       ${panel('Entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${done} de ${e.length} concluídas</strong></div>
@@ -787,6 +794,34 @@ function screenBolsa() {
       ${panel('Atalhos', `<div class="panel-body"><a class="btn btn-secondary btn-block" href="#/processo/scholars/historico">${icon('history')} Histórico da candidatura</a>
         <a class="btn btn-ghost btn-block" style="margin-top:var(--sp-3)" href="#/bolsa" data-action="toast" data-msg="No protótipo, o canal de mensagens não está disponível.">${icon('message')} Dúvidas? Falar com a Fundação</a></div>`, { id: 'ab-t' })}
     </div></div>`, band({ kicker: 'Behring Scholars', title: 'Bolsa ativa', sub: 'Candidatura aprovada em 15/02/2027 · Universidade de São Paulo', crumbs: [['Início', '#/inicio'], ['Bolsa ativa']], extra: status('done', 'Bolsa ativa') }));
+}
+
+/* Envio de uma entrega periódica da bolsa: mesmo padrão das telas de envio de documento
+   (instruções à esquerda, arquivo à direita, envio liberado só depois de escolher o arquivo). */
+function screenEntrega(id) {
+  const x = (state.entregas || []).find(e => e.id === id);
+  if (!x || x.status !== 'todo') {
+    return layout('inicio', `<div class="card"><p>Esta entrega não está aberta para envio no momento.</p><a class="btn btn-primary" href="#/bolsa">Voltar para a bolsa</a></div>`,
+      band({ title: 'Nenhuma entrega pendente', crumbs: [['Início', '#/inicio'], ['Bolsa ativa', '#/bolsa'], ['Entrega']] }));
+  }
+  const target = `ent-${id}`;
+  const pick = state.pendingFile?.target === target ? state.pendingFile : null;
+  const reqs = panel('Antes de enviar, confira', `<div class="panel-body"><ul class="list elig">
+      <li class="info"><span class="mark">${icon('file')}</span><div><strong>Formato aceito</strong><div class="small muted">PDF emitido pela universidade</div></div></li>
+      <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Tamanho máximo</strong><div class="small muted">5 MB por arquivo</div></div></li>
+      <li class="info"><span class="mark">${icon('eye')}</span><div><strong>O que deve aparecer</strong><div class="small muted">Seu nome, o semestre, as disciplinas cursadas e as notas</div></div></li>
+      <li class="miss"><span class="mark">${icon('calendar')}</span><div><strong>Prazo</strong><div class="small muted">${prazoText(x.prazo)}</div></div></li></ul></div>`, { id: 'rq-t' });
+  return layout('inicio', `
+    <div class="grid-split"><div>${reqs}</div>
+      ${panel('Enviar arquivo', `<div class="panel-body">
+        ${pick ? fileRow(pick, target) : dropzone(target, true)}
+        <div class="row" style="justify-content:flex-end;margin-top:var(--sp-5)">
+          <a class="btn btn-secondary" href="#/bolsa">Cancelar</a>
+          <button class="btn btn-primary" data-action="deliver" data-id="${id}" ${pick ? '' : 'aria-disabled="true" aria-describedby="ent-hint"'}>${icon('upload')} Enviar entrega</button>
+        </div>
+        ${pick ? '' : '<p class="small muted" id="ent-hint" style="text-align:right;margin:8px 0 0">Escolha um arquivo para liberar o envio.</p>'}</div>`, { id: 'up-t' })}
+    </div>`, band({ kicker: 'Bolsa Behring Scholars · Entrega periódica', title: x.nome, sub: 'Envie o documento pedido pela Fundação para manter a bolsa em dia.',
+      crumbs: [['Início', '#/inicio'], ['Bolsa ativa', '#/bolsa'], ['Enviar entrega']] }));
 }
 
 function screenPerfil() {
@@ -844,7 +879,7 @@ function route() {
     case 'processo': html = c === 'historico' ? screenHistorico() : screenProcesso(); break;
     case 'documentos': html = b === 'enviar' ? screenEnviar(c) : b === 'corrigir' ? screenCorrigir(c) : screenDocumentos(b); break;
     case 'avisos': html = screenAvisos(); break;
-    case 'bolsa': html = screenBolsa(); break;
+    case 'bolsa': html = b === 'enviar' ? screenEntrega(c) : screenBolsa(); break;
     case 'perfil': html = screenPerfil(); break;
     default: html = screenNotFound();
   }
@@ -948,10 +983,10 @@ document.addEventListener('click', e => {
       setTimeout(() => toast('Documento enviado. Você acompanha o estado em Meus documentos.'), 50); break;
     }
     case 'deliver': {
-      e.preventDefault();
       const it = state.entregas.find(x => x.id === el.dataset.id);
-      Object.assign(it, { status: 'done', label: 'Enviado', data: `Entregue em ${state.today}` });
-      save(); route(); toast('Entrega enviada. Ela aparece como concluída no seu progresso.'); break;
+      Object.assign(it, { status: 'done', label: 'Enviado', arquivo: state.pendingFile.name, data: `Entregue em ${state.today} · ${esc(state.pendingFile.name)}` });
+      state.pendingFile = null; save(); location.hash = '#/bolsa';
+      setTimeout(() => toast('Entrega enviada. Ela aparece como concluída no seu progresso.'), 50); break;
     }
   }
 });
