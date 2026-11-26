@@ -104,6 +104,7 @@ const DOC_INFO = {
 /* Cenários                                                            */
 /* ------------------------------------------------------------------ */
 const SCENARIOS = {
+  nova: 'Antes da inscrição (20/10/2026)',
   inscricao: 'Inscrição em andamento (20/10/2026)',
   correcao: 'Correção solicitada (06/11/2026)',
   aguardando: 'Aguardando a Fundação (14/11/2026)',
@@ -113,10 +114,10 @@ const SCENARIOS = {
 function scenarioState(s) {
   const st = {
     scenario: s, logged: true, readNotices: [],
-    today: { inscricao: '20/10/2026', correcao: '06/11/2026', aguardando: '14/11/2026', bolsa: '10/08/2027' }[s],
-    lastVisit: { inscricao: '15/10', correcao: '01/11', aguardando: '06/11', bolsa: '20/07' }[s],
+    today: { nova: '20/10/2026', inscricao: '20/10/2026', correcao: '06/11/2026', aguardando: '14/11/2026', bolsa: '10/08/2027' }[s],
+    lastVisit: { nova: '01/10', inscricao: '15/10', correcao: '01/11', aguardando: '06/11', bolsa: '20/07' }[s],
     insc: {
-      status: s === 'inscricao' ? 'andamento' : 'enviada', etapa: 2, protocolo: 'BS-2027-0198', enviadaEm: '28/10/2026',
+      status: s === 'nova' ? 'nova' : s === 'inscricao' ? 'andamento' : 'enviada', etapa: s === 'nova' ? 1 : 2, protocolo: 'BS-2027-0198', enviadaEm: '28/10/2026',
       f: { nome: 'Kira Almeida', nascimento: '14/03/2008', cpf: '123.456.789-09', email: USER.email, telefone: '(16) 99876-5432',
         instituicao: 'Universidade de São Paulo (USP)', curso: 'Ciência da Computação', periodo: '1º ano', conclusaoEM: '2025', media: '',
         rendaFaixa: '', pessoas: '', motivacao: '' },
@@ -133,7 +134,13 @@ function scenarioState(s) {
     entregas: null,
   };
   const d = st.docs;
-  if (s === 'inscricao') {
+  if (s === 'nova') {
+    // Inscrição ainda não começou: só os documentos reaproveitados do Academy.
+    d.identidade.data = 'Aprovado em 12/02/2024'; d.identidade.usado = ['Academy 2024'];
+    d.historico.data = 'Aprovado em 12/02/2024'; d.historico.usado = ['Academy 2024'];
+    d.renda = { status: null, usado: [] }; d.matricula = { status: null, usado: [] };
+    d.residencia.status = 'done'; d.residencia.label = 'Válido'; d.residencia.expiring = false; d.residencia.data = 'Válido até 18/11/2026';
+  } else if (s === 'inscricao') {
     d.identidade.data = 'Aprovado em 12/02/2024'; d.identidade.usado = ['Academy 2024'];
     d.historico.data = 'Enviado em 15/10/2026'; d.historico.usado = ['Academy 2024'];
     d.renda = { status: 'todo', label: 'Para fazer', usado: ['Scholars 2027'], prazo: '15/11/2026', data: 'Pedido na etapa 4 da inscrição' };
@@ -235,6 +242,7 @@ function inscPendencias() {
 
 function processStage() {
   // Índices das etapas do Behring Scholars: 0 Inscrição, 1 Análise documental, 2 Triagem, 3 Entrevista, 4 Resultado.
+  if (state.insc.status === 'nova') return -1;
   if (state.insc.status === 'andamento') return 0;
   if (state.insc.status === 'bolsa') return 5;
   return 1;
@@ -252,14 +260,15 @@ function notices() {
   }
   if (state.docs.renda.status === 'wait' && state.insc.status === 'enviada') n.push({ id: 'w1', icon: 'hourglass', titulo: 'Comprovante de renda recebido', texto: 'O documento está em análise. Resposta prevista até 20/11/2026.', data: 'Hoje' });
   if (state.justSubmitted) n.push({ id: 'sub', icon: 'check', titulo: 'Inscrição enviada', texto: `Protocolo ${state.insc.protocolo}. A análise documental começa em seguida.`, data: 'Hoje' });
-  if (s !== 'inscricao') {
+  if (s !== 'inscricao' && s !== 'nova') {
     n.push({ id: 'c1', icon: 'alert', titulo: 'Correção solicitada: comprovante de renda', texto: 'A foto enviada está desfocada. Envie um novo arquivo até 13/11/2026.', data: '05/11/2026' });
     n.push({ id: 'c2', icon: 'check', titulo: 'Histórico escolar aprovado', texto: 'O documento foi aprovado na análise documental.', data: '04/11/2026' });
     n.push({ id: 'c3', icon: 'upload', titulo: 'Novo documento pedido: comprovante de matrícula', texto: 'Envie até 20/11/2026.', data: '04/11/2026' });
     n.push({ id: 'c4', icon: 'check', titulo: 'Inscrição recebida', texto: `Protocolo ${state.insc.protocolo}.`, data: state.insc.enviadaEm });
   }
   n.push({ id: 'g1', icon: 'megaphone', titulo: 'Behring Founders 2027: inscrições abertas', texto: 'Inscrições até 30/11/2026.', data: '10/10/2026' });
-  n.push({ id: 'g2', icon: 'calendar', titulo: 'Lembrete: inscrições do Behring Scholars terminam em 15/11', texto: 'Seu progresso está salvo. Continue de onde parou.', data: '01/10/2026' });
+  if (s === 'nova') n.push({ id: 'g3', icon: 'megaphone', titulo: 'Behring Scholars 2027: inscrições abertas', texto: 'Inscrições até 15/11/2026. Veja os requisitos e inscreva-se.', data: '01/10/2026' });
+  else n.push({ id: 'g2', icon: 'calendar', titulo: 'Lembrete: inscrições do Behring Scholars terminam em 15/11', texto: 'Seu progresso está salvo. Continue de onde parou.', data: '01/10/2026' });
   return n;
 }
 const unreadCount = () => notices().filter(n => !state.readNotices.includes(n.id)).length;
@@ -333,7 +342,7 @@ function trail(etapas, stage, { attention = false, flag = '', compact = false } 
   }).join('')}</ol>`;
 }
 const SCHOLARS_STEPS = () => [
-  ['Inscrição', state.insc.status === 'andamento' ? 'até 15/11' : `Enviada ${state.insc.enviadaEm.slice(0, 5)}`],
+  ['Inscrição', ['andamento', 'nova'].includes(state.insc.status) ? 'até 15/11' : `Enviada ${state.insc.enviadaEm.slice(0, 5)}`],
   ['Análise documental', 'até 20/11'], ['Triagem', 'Dezembro'], ['Entrevista', 'Janeiro'], ['Resultado', 'Fevereiro'],
 ];
 
@@ -358,8 +367,14 @@ function screenInicio() {
   const stage = processStage();
   const bolsa = state.insc.status === 'bolsa';
 
+  const nova = state.insc.status === 'nova';
   let sub, spot;
-  if (urgent) {
+  if (nova) {
+    sub = 'Você não tem inscrições em andamento.';
+    spot = `<div class="spot"><div class="kick" style="color:var(--brand)">${icon('megaphone')} Inscrições abertas até 15/11/2026</div>
+      <h2>Behring Scholars 2027</h2><p>Bolsas de estudo para estudantes de graduação em áreas de tecnologia.</p>
+      <a class="btn btn-primary" href="#/programas">Ver programas ${icon('right')}</a></div>`;
+  } else if (urgent) {
     sub = `Falta pouco. ${t.length > 1 ? `Você tem ${t.length} tarefas, 1 delas urgente.` : 'Você tem 1 tarefa urgente.'}`;
     spot = `<div class="spot fix"><div class="kick">${icon('alert')} Ação necessária · ${prazoText(urgent.prazo).replace('até ', '')}</div>
       <h2>${urgent.titulo.replace('Corrigir', 'Corrija o')}</h2><p>${urgent.detalhe}</p>
@@ -390,7 +405,7 @@ function screenInicio() {
   const journey = bolsa
     ? panel('Bolsa Behring Scholars — entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${state.entregas.filter(x => x.status === 'done').length} de ${state.entregas.length} entregas concluídas</strong><span class="spacer"></span>${status('done', 'Bolsa ativa')}</div>
         <div class="progress" role="img" aria-label="${state.entregas.filter(x => x.status === 'done').length} de ${state.entregas.length} entregas concluídas"><span style="width:${state.entregas.filter(x => x.status === 'done').length / state.entregas.length * 100}%"></span></div></div>`, { link: ['Ver bolsa', '#/bolsa'], id: 'jr-t' })
-    : panel('Sua jornada no Behring Scholars 2027', `<div class="panel-body">${trail(SCHOLARS_STEPS(), stage, { attention: hasFix(), flag: hasFix() ? '1 correção' : '' })}</div>`, { link: ['Abrir processo', '#/processo/scholars'], id: 'jr-t' });
+    : nova ? '' : panel('Sua jornada no Behring Scholars 2027', `<div class="panel-body">${trail(SCHOLARS_STEPS(), stage, { attention: hasFix(), flag: hasFix() ? '1 correção' : '' })}</div>`, { link: ['Abrir processo', '#/processo/scholars'], id: 'jr-t' });
 
   const todoPanel = panel('Para fazer agora', t.length ? `<div class="panel-body">${t.map(taskRow).join('')}</div>`
     : `<div class="panel-empty">${icon('check', 'ico-l')}<span><strong>Nada a fazer por enquanto.</strong> Avisaremos você quando houver uma nova ação.</span></div>`, { count: t.length, id: 'todo-t' });
@@ -398,9 +413,10 @@ function screenInicio() {
       <div><h3 style="font-size:var(--fs-s)">${x.titulo}</h3><div class="meta">Resposta prevista até ${x.previsao.slice(0, 5)}</div><div class="small" style="font-weight:700;color:var(--wait)">Nenhuma ação necessária</div></div></article>`).join('')}</div>`
     : `<div class="panel-empty">${icon('hourglass', 'ico-l')}<span>Nada em análise no momento.</span></div>`, { count: w.length, id: 'wait-t' });
   const progs = panel('Seus programas', `<div class="panel-body"><ul class="list">
-      <li><div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">${bolsa ? 'Bolsista desde 02/2027' : `Etapa ${stage + 1} de 5`}</div></div>${bolsa ? status('done', 'Bolsa ativa') : hasFix() ? status('fix', 'Corrigir') : t.length ? status('todo', 'Para fazer') : status('wait', 'Em análise')}</li>
+      ${nova ? '' : `<li><div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">${bolsa ? 'Bolsista desde 02/2027' : `Etapa ${stage + 1} de 5`}</div></div>${bolsa ? status('done', 'Bolsa ativa') : hasFix() ? status('fix', 'Corrigir') : t.length ? status('todo', 'Para fazer') : status('wait', 'Em análise')}</li>`}
       <li><div style="flex:1"><strong>Behring Academy 2024–2026</strong><div class="small muted">Programa concluído</div></div>${status('done', 'Concluído')}</li></ul></div>`, { id: 'pg-t' });
   const news = panel('Novidades da Fundação', `<div class="panel-body"><ul class="list">
+      ${nova ? `<li>${icon('megaphone', 'ico-l')}<div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">Inscrições até 15/11/2026</div></div><a href="#/programas/scholars">Ver<span class="sr-only"> Behring Scholars</span></a></li>` : ''}
       <li>${icon('megaphone', 'ico-l')}<div style="flex:1"><strong>Behring Founders 2027</strong><div class="small muted">Inscrições até 30/11/2026</div></div><a href="#/programas/founders">Ver<span class="sr-only"> Behring Founders</span></a></li>
       <li>${icon('calendar', 'ico-l')}<div style="flex:1"><strong>Behring Academy 2027</strong><div class="small muted">Abre em 01/02/2027</div></div><a href="#/programas/academy">Ver<span class="sr-only"> Behring Academy</span></a></li></ul></div>`, { id: 'nw-t' });
 
@@ -413,6 +429,7 @@ function screenProgramas() {
   const mine = id => {
     if (id !== 'scholars') return '';
     const st = state.insc.status;
+    if (st === 'nova') return '';
     return st === 'andamento' ? { cta: 'Continuar inscrição', href: `#/inscricao/${state.insc.etapa}` }
       : st === 'bolsa' ? { cta: 'Ver minha bolsa', href: '#/bolsa' }
       : { cta: 'Acompanhar inscrição', href: '#/processo/scholars' };
@@ -442,7 +459,9 @@ function screenPrograma(id) {
   if (!p) return screenNotFound();
   const ok = p.requisitos.filter(r => r[1]).length;
   let cta;
-  if (id === 'scholars') {
+  if (id === 'scholars' && state.insc.status === 'nova') {
+    cta = `<button class="btn btn-primary btn-block" data-action="start-insc">Começar inscrição</button><p class="small muted" style="text-align:center;margin-top:8px">Seus dados do perfil já vêm preenchidos.</p>`;
+  } else if (id === 'scholars') {
     cta = state.insc.status === 'andamento'
       ? `<a class="btn btn-primary btn-block" href="#/inscricao/${state.insc.etapa}">Continuar inscrição (etapa ${state.insc.etapa} de 4)</a><p class="small muted" style="text-align:center;margin-top:8px">Seu progresso está salvo.</p>`
       : `<a class="btn btn-secondary btn-block" href="#/processo/scholars">Acompanhar minha inscrição</a>`;
@@ -524,6 +543,7 @@ const inscBand = (title, sub, last) => band({ kicker: 'Behring Scholars 2027 · 
   crumbs: [['Programas', '#/programas'], ['Behring Scholars 2027', '#/programas/scholars'], [last]] });
 
 function screenInscricao(n) {
+  if (state.insc.status === 'nova') return screenPrograma('scholars');
   if (state.insc.status !== 'andamento') {
     return layout('programas', `<div class="card"><p>Sua inscrição no Behring Scholars 2027 já foi enviada (protocolo ${state.insc.protocolo}).</p><a class="btn btn-primary" href="#/processo/scholars">Acompanhar processo</a></div>`,
       band({ title: 'Inscrição enviada', crumbs: [['Início', '#/inicio'], ['Inscrição']] }));
@@ -603,6 +623,7 @@ function screenConfirmacao() {
 }
 
 function screenProcesso() {
+  if (state.insc.status === 'nova') return screenPrograma('scholars');
   const stage = processStage();
   const fix = Object.entries(state.docs).find(([, d]) => d.status === 'fix');
   const todo = tasks().filter(t => !t.urgent);
@@ -649,11 +670,12 @@ function screenProcesso() {
 }
 
 function screenHistorico() {
+  if (state.insc.status === 'nova') return screenPrograma('scholars');
   const ev = [];
   const r = state.docs.renda;
   if (state.insc.status === 'bolsa') ev.push(['15/02/2027', 'Candidatura aprovada — bolsa ativa', '', 'done']);
   // Inscrição enviada durante o teste (cenário de inscrição): só os eventos que já aconteceram até a data simulada.
-  const fresh = state.scenario === 'inscricao';
+  const fresh = state.scenario === 'inscricao' || state.scenario === 'nova';
   if (fresh && state.insc.status === 'enviada') {
     ev.push([state.insc.enviadaEm, 'Comprovante de renda enviado', r.arquivo, 'wait']);
     ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
@@ -666,10 +688,14 @@ function screenHistorico() {
     ev.push(['29/10/2026', 'Documento de identidade aprovado', 'RG_Kira_Almeida.pdf', 'done']);
     ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
   }
-  ev.push(['20/10/2026', 'Etapa 1 da inscrição concluída', 'Dados pessoais', 'done']);
-  ev.push(['15/10/2026', 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
+  if (state.scenario === 'nova') ev.push([state.today, 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
+  else {
+    ev.push(['20/10/2026', 'Etapa 1 da inscrição concluída', 'Dados pessoais', 'done']);
+    ev.push(['15/10/2026', 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
+  }
   const label = { done: 'Concluído', fix: 'Corrigir', todo: 'Pedido', wait: 'Em análise' };
   const side = state.insc.status === 'bolsa' ? `${status('done', 'Bolsa ativa')}<p style="margin-top:var(--sp-3)">Sua candidatura foi aprovada. As entregas da bolsa estão na área da bolsa.</p>`
+    : state.insc.status === 'andamento' ? `${status('todo', 'Para fazer')}<p style="margin-top:var(--sp-3)">Complete as 4 etapas e envie a inscrição até 15/11/2026.</p><a class="btn btn-primary" href="#/inscricao/${state.insc.etapa}">Continuar inscrição</a>`
     : hasFix() ? `${status('fix', 'Corrigir')}<p style="margin-top:var(--sp-3)">Corrija o comprovante de renda até 13/11/2026 para continuar na análise documental.</p><a class="btn btn-danger" href="#/documentos/corrigir/renda">Resolver</a>`
     : `${status('wait', 'Em análise')}<p style="margin-top:var(--sp-3)">A Fundação está analisando os documentos para verificar se estão de acordo com o edital.</p><p><strong>Previsão: 20/11/2026</strong></p>`;
   return layout('inicio', `<div class="grid-2">
@@ -957,6 +983,13 @@ document.addEventListener('click', e => {
   if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); toast(act === 'submit-insc' ? 'Resolva as pendências destacadas para liberar o envio.' : 'Escolha um arquivo primeiro.'); return; }
   switch (act) {
     case 'toast': e.preventDefault(); toast(el.dataset.msg); break;
+    case 'start-insc':
+      // Ao começar, a inscrição passa a existir: o comprovante de renda vira pendência da etapa 4.
+      state.insc.status = 'andamento'; state.insc.etapa = 1; state.insc.savedAt = now();
+      state.docs.historico.usado = ['Academy 2024', 'Scholars 2027']; state.docs.identidade.usado = ['Academy 2024', 'Scholars 2027'];
+      state.docs.renda = { status: 'todo', label: 'Para fazer', usado: ['Scholars 2027'], prazo: '15/11/2026', data: 'Pedido na etapa 4 da inscrição' };
+      state.docs.matricula = { status: null, usado: ['Scholars 2027'] };
+      save(); location.hash = '#/inscricao/1'; break;
     case 'scenario': state = scenarioState(el.dataset.s); save(); location.hash = '#/inicio'; route(); toast(`Cenário: ${SCENARIOS[el.dataset.s]}`); break;
     case 'logout': state.logged = false; save(); location.hash = '#/login'; break;
     case 'filter': docFilter = el.dataset.f; route(); break;

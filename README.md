@@ -24,6 +24,7 @@ Depois acesse http://127.0.0.1:8765. O painel escuro no canto inferior direito t
 
 | Cenário (`?s=`) | Data simulada | Situação de Kira |
 |---|---|---|
+| `nova` | 20/10/2026 | Ainda sem inscrição no Behring Scholars (inscrições abertas) |
 | `inscricao` | 20/10/2026 | Inscrição do Behring Scholars parada na etapa 2 |
 | `revisao` | 20/10/2026 | Inscrição completa, faltando só o comprovante de renda (usado nas capturas) |
 | `correcao` | 06/11/2026 | Inscrição enviada; comprovante de renda voltou para correção |
@@ -62,5 +63,5 @@ As versões para celular usam as mesmas URLs com a janela em 390 px de largura (
 1. **Enviar a inscrição** (`revisao`): Revisão → Resolver → enviar comprovante → Enviar inscrição → protocolo.
 2. **Corrigir um documento** (`correcao`): Início → Resolver → enviar novo arquivo → Início atualizado.
 3. **Acompanhar durante a espera** (`aguardando`): Início "Tudo em dia" → processo → histórico.
-4. **Verificar elegibilidade e retomar** (`inscricao`): Programas → Ver detalhes e requisitos (Behring Scholars) → Continuar inscrição.
+4. **Verificar elegibilidade e começar a inscrição** (`nova`): Programas → Ver detalhes e requisitos (Behring Scholars) → Começar inscrição.
 5. **Bolsa ativa** (`bolsa`): Início → Enviar → escolher o arquivo → Enviar entrega → Bolsa atualizada.
