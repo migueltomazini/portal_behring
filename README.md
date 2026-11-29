@@ -55,6 +55,8 @@ Depois acesse http://127.0.0.1:8765. O painel escuro no canto inferior direito t
 | Bolsa ativa | `/?capture&s=bolsa#/bolsa` |
 | Envio de entrega da bolsa | `/?capture&s=bolsa#/bolsa/enviar/hist1` |
 | Perfil | `/?capture&s=correcao#/perfil` |
+| Ajuda | `/?capture&s=correcao#/ajuda` |
+| Programa — não elegível (Academy) | `/?capture&s=inscricao#/programas/academy` |
 
 As versões para celular usam as mesmas URLs com a janela em 390 px de largura (Início, Página do processo e Meus documentos).
 
@@ -65,3 +67,8 @@ As versões para celular usam as mesmas URLs com a janela em 390 px de largura (
 3. **Acompanhar durante a espera** (`aguardando`): Início "Tudo em dia" → processo → histórico.
 4. **Verificar elegibilidade e começar a inscrição** (`nova`): Programas → Ver detalhes e requisitos (Behring Scholars) → Começar inscrição.
 5. **Bolsa ativa** (`bolsa`): Início → Enviar → escolher o arquivo → Enviar entrega → Bolsa atualizada.
+
+## Redesign da Parte 4
+
+As mudanças da Parte 4 corrigem os problemas consolidados na Seção 4.1 do documento (C01 a C27): avaliação heurística, avaliação de acessibilidade e testes com usuários. As capturas de antes e depois ficam em `Avaliações/Redesign/`.
+

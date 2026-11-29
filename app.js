@@ -35,6 +35,7 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>',
 };
 const icon = (name, cls = 'ico') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
@@ -74,7 +75,7 @@ const PROGRAMS = {
     resumo: 'Bolsas de estudo para estudantes de graduação em áreas de tecnologia.',
     etapas: ['Inscrição', 'Análise documental', 'Triagem', 'Entrevista', 'Resultado'],
     docs: [['Documento de identidade', 'PDF, JPG ou PNG, até 5 MB'], ['Histórico escolar do ensino médio', 'PDF, até 5 MB'], ['Comprovante de renda familiar', 'PDF, JPG ou PNG, até 5 MB'], ['Comprovante de matrícula na graduação', 'PDF, até 5 MB (pedido após a inscrição)']],
-    requisitos: [['Matrícula ativa em curso de graduação', true, 'Universidade de São Paulo — do seu perfil'], ['Histórico escolar do ensino médio', true, 'Em Meus documentos'], ['Renda familiar informada', false, 'Informe na etapa 3 da inscrição']],
+    requisitos: [['Matrícula ativa em curso de graduação', true, 'Universidade de São Paulo — do seu perfil'], ['Histórico escolar do ensino médio', true, 'Em Meus documentos'], ['Renda familiar', 'insc', 'Você informa na etapa 3 da inscrição']],
   },
   founders: {
     nome: 'Behring Founders 2027', curto: 'Behring Founders', situacao: 'abertas', ate: '30/11/2026',
@@ -88,7 +89,7 @@ const PROGRAMS = {
     resumo: 'Mentoria e cursos para estudantes do ensino médio de escolas públicas.',
     etapas: ['Inscrição', 'Prova on-line', 'Entrevista', 'Resultado'],
     docs: [['Documento de identidade', 'PDF, JPG ou PNG, até 5 MB'], ['Declaração escolar', 'PDF, até 5 MB'], ['Autorização dos responsáveis', 'PDF, até 5 MB']],
-    requisitos: [['Estar cursando o ensino médio em escola pública', false, 'Você concluiu o ensino médio em 2025']],
+    requisitos: [['Estar cursando o ensino médio em escola pública', 'bloq', 'Você concluiu o ensino médio em 2025']],
   },
 };
 
@@ -139,12 +140,12 @@ function scenarioState(s) {
     d.identidade.data = 'Aprovado em 12/02/2024'; d.identidade.usado = ['Academy 2024'];
     d.historico.data = 'Aprovado em 12/02/2024'; d.historico.usado = ['Academy 2024'];
     d.renda = { status: null, usado: [] }; d.matricula = { status: null, usado: [] };
-    d.residencia.status = 'done'; d.residencia.label = 'Válido'; d.residencia.expiring = false; d.residencia.data = 'Válido até 18/11/2026';
+    d.residencia.status = 'done'; d.residencia.label = 'Aprovado'; d.residencia.expiring = false; d.residencia.data = 'Aprovado em 20/08/2026 · vale até 18/11/2026';
   } else if (s === 'inscricao') {
     d.identidade.data = 'Aprovado em 12/02/2024'; d.identidade.usado = ['Academy 2024'];
     d.historico.data = 'Enviado em 15/10/2026'; d.historico.usado = ['Academy 2024'];
     d.renda = { status: 'todo', label: 'Para fazer', usado: ['Scholars 2027'], prazo: '15/11/2026', data: 'Pedido na etapa 4 da inscrição' };
-    d.residencia.status = 'done'; d.residencia.label = 'Válido'; d.residencia.expiring = false; d.residencia.data = 'Válido até 18/11/2026';
+    d.residencia.status = 'done'; d.residencia.label = 'Aprovado'; d.residencia.expiring = false; d.residencia.data = 'Aprovado em 20/08/2026 · vale até 18/11/2026';
     st.insc.f.media = '';
   } else {
     Object.assign(st.insc.f, { media: '8,7', rendaFaixa: 'De 1 a 3 salários mínimos', pessoas: '4', motivacao: 'Quero me dedicar integralmente à graduação em Ciência da Computação...' });
@@ -197,7 +198,10 @@ state = load();
 /* ------------------------------------------------------------------ */
 /* Regras derivadas                                                    */
 /* ------------------------------------------------------------------ */
-const daysLeft = { '13/11/2026': 7, '15/11/2026': 26, '20/11/2026': 14, '18/11/2026': 12, '31/08/2027': 21 };
+// Dias que faltam, contados a partir da data simulada do cenário (state.today).
+const toDate = s => { const [d, m, y] = s.split('/').map(Number); return Date.UTC(y, m - 1, d); };
+const daysUntil = p => (p && state?.today ? Math.round((toDate(p) - toDate(state.today)) / 864e5) : null);
+const daysLeft = new Proxy({}, { get: (_, p) => { const n = daysUntil(p); return n == null || n < 0 ? undefined : n; } });
 function prazoText(prazo) {
   const n = daysLeft[prazo];
   return n == null ? `até ${prazo.slice(0, 5)}` : `até ${prazo.slice(0, 5)} — faltam ${n} dias`;
@@ -210,11 +214,13 @@ function tasks() {
     t.push({ tone: 'todo', icon: 'edit', titulo: 'Continuar inscrição', programa: 'Behring Scholars 2027', detalhe: `Você parou na etapa ${state.insc.etapa} de 4`, prazo: '15/11/2026', acao: 'Continuar', href: `#/inscricao/${state.insc.etapa}` });
   }
   for (const [id, doc] of Object.entries(d)) {
-    if (doc.status === 'fix') t.push({ tone: 'fix', icon: 'alert', titulo: `Corrigir ${DOC_INFO[id].nome.toLowerCase()}`, programa: 'Behring Scholars 2027', detalhe: doc.motivo, prazo: doc.prazo, acao: 'Resolver', href: `#/documentos/corrigir/${id}`, urgent: true });
+    if (doc.status === 'fix') t.push({ tone: 'fix', icon: 'alert', titulo: `Corrigir ${DOC_INFO[id].nome.toLowerCase()}`, programa: 'Behring Scholars 2027', detalhe: doc.motivo, prazo: doc.prazo, acao: 'Corrigir', href: `#/documentos/corrigir/${id}`, urgent: true });
   }
   for (const [id, doc] of Object.entries(d)) {
-    // Documentos vencendo ficam em Meus documentos; aqui entram só as pendências dos processos.
-    if (doc.status === 'todo' && !doc.expiring && state.insc.status !== 'andamento') {
+    // Documentos vencendo também são tarefas: o Início, os contadores e o menu Documentos contam o mesmo.
+    if (doc.status === 'todo' && doc.expiring) {
+      t.push({ tone: 'todo', icon: 'refresh', titulo: `Atualizar ${DOC_INFO[id].nome.toLowerCase()}`, programa: 'Meus documentos', detalhe: `O arquivo atual vence em ${doc.prazo}; envie um mais recente para usar nas próximas inscrições`, prazo: doc.prazo, acao: 'Atualizar', href: `#/documentos/enviar/${id}` });
+    } else if (doc.status === 'todo' && state.insc.status !== 'andamento') {
       t.push({ tone: 'todo', icon: 'upload', titulo: `Enviar ${DOC_INFO[id].nome.toLowerCase()}`, programa: 'Behring Scholars 2027', detalhe: 'Pedido pela Fundação para a análise documental', prazo: doc.prazo, acao: 'Enviar', href: `#/documentos/enviar/${id}` });
     }
   }
@@ -253,22 +259,23 @@ function notices() {
   const n = [];
   const s = state.scenario;
   if (state.insc.status === 'bolsa') {
-    n.push({ id: 'b1', icon: 'clock', titulo: 'Prazo próximo: histórico da graduação', texto: 'Envie o histórico do 1º semestre até 31/08/2027.', data: '01/08/2027' });
-    n.push({ id: 'b2', icon: 'check', titulo: 'Relatório do 1º semestre aprovado', texto: 'Sua entrega foi aprovada pela equipe da Fundação.', data: '20/07/2027' });
-    n.push({ id: 'b3', icon: 'graduation', titulo: 'Parabéns! Você é bolsista Behring Scholars', texto: 'Sua candidatura foi aprovada. A área da bolsa já está disponível.', data: '15/02/2027' });
+    const h1 = state.entregas.find(e => e.id === 'hist1');
+    n.push({ id: 'b1', icon: 'clock', titulo: 'Prazo próximo: histórico da graduação', texto: 'Envie o histórico do 1º semestre até 31/08/2027.', data: '01/08/2027', acao: h1.status === 'todo' ? ['Enviar entrega', '#/bolsa/enviar/hist1'] : ['Ver bolsa', '#/bolsa'] });
+    n.push({ id: 'b2', icon: 'check', titulo: 'Relatório do 1º semestre aprovado', texto: 'Sua entrega foi aprovada pela equipe da Fundação.', data: '20/07/2027', acao: ['Ver bolsa', '#/bolsa'] });
+    n.push({ id: 'b3', icon: 'graduation', titulo: 'Parabéns! Você é bolsista Behring Scholars', texto: 'Sua candidatura foi aprovada. A área da bolsa já está disponível.', data: '15/02/2027', acao: ['Ver bolsa', '#/bolsa'] });
     return n;
   }
-  if (state.docs.renda.status === 'wait' && state.insc.status === 'enviada') n.push({ id: 'w1', icon: 'hourglass', titulo: 'Comprovante de renda recebido', texto: 'O documento está em análise. Resposta prevista até 20/11/2026.', data: 'Hoje' });
-  if (state.justSubmitted) n.push({ id: 'sub', icon: 'check', titulo: 'Inscrição enviada', texto: `Protocolo ${state.insc.protocolo}. A análise documental começa em seguida.`, data: 'Hoje' });
+  if (state.docs.renda.status === 'wait' && state.insc.status === 'enviada') n.push({ id: 'w1', icon: 'hourglass', titulo: 'Comprovante de renda recebido', texto: 'O documento está em análise. Resposta prevista até 20/11/2026.', data: 'Hoje', acao: ['Acompanhar processo', '#/processo/scholars'] });
+  if (state.justSubmitted) n.push({ id: 'sub', icon: 'check', titulo: 'Inscrição enviada', texto: `Protocolo ${state.insc.protocolo}. A análise documental começa em seguida.`, data: 'Hoje', acao: ['Acompanhar processo', '#/processo/scholars'] });
   if (s !== 'inscricao' && s !== 'nova') {
-    n.push({ id: 'c1', icon: 'alert', titulo: 'Correção solicitada: comprovante de renda', texto: 'A foto enviada está desfocada. Envie um novo arquivo até 13/11/2026.', data: '05/11/2026' });
-    n.push({ id: 'c2', icon: 'check', titulo: 'Histórico escolar aprovado', texto: 'O documento foi aprovado na análise documental.', data: '04/11/2026' });
-    n.push({ id: 'c3', icon: 'upload', titulo: 'Novo documento pedido: comprovante de matrícula', texto: 'Envie até 20/11/2026.', data: '04/11/2026' });
-    n.push({ id: 'c4', icon: 'check', titulo: 'Inscrição recebida', texto: `Protocolo ${state.insc.protocolo}.`, data: state.insc.enviadaEm });
+    n.push({ id: 'c1', icon: 'alert', titulo: 'Correção solicitada: comprovante de renda', texto: 'A foto enviada está desfocada. Envie um novo arquivo até 13/11/2026.', data: '05/11/2026', acao: state.docs.renda.status === 'fix' ? ['Corrigir documento', '#/documentos/corrigir/renda'] : ['Ver documentos', '#/documentos'] });
+    n.push({ id: 'c2', icon: 'check', titulo: 'Histórico escolar aprovado', texto: 'O documento foi aprovado na análise documental.', data: '04/11/2026', acao: ['Ver documentos', '#/documentos'] });
+    n.push({ id: 'c3', icon: 'upload', titulo: 'Novo documento pedido: comprovante de matrícula', texto: 'Envie até 20/11/2026.', data: '04/11/2026', acao: state.docs.matricula.status === 'todo' ? ['Enviar documento', '#/documentos/enviar/matricula'] : ['Ver documentos', '#/documentos'] });
+    n.push({ id: 'c4', icon: 'check', titulo: 'Inscrição recebida', texto: `Protocolo ${state.insc.protocolo}.`, data: state.insc.enviadaEm, acao: ['Acompanhar processo', '#/processo/scholars'] });
   }
-  n.push({ id: 'g1', icon: 'megaphone', titulo: 'Behring Founders 2027: inscrições abertas', texto: 'Inscrições até 30/11/2026.', data: '10/10/2026' });
-  if (s === 'nova') n.push({ id: 'g3', icon: 'megaphone', titulo: 'Behring Scholars 2027: inscrições abertas', texto: 'Inscrições até 15/11/2026. Veja os requisitos e inscreva-se.', data: '01/10/2026' });
-  else n.push({ id: 'g2', icon: 'calendar', titulo: 'Lembrete: inscrições do Behring Scholars terminam em 15/11', texto: 'Seu progresso está salvo. Continue de onde parou.', data: '01/10/2026' });
+  n.push({ id: 'g1', icon: 'megaphone', titulo: 'Behring Founders 2027: inscrições abertas', texto: 'Inscrições até 30/11/2026.', data: '10/10/2026', acao: ['Ver programa', '#/programas/founders'] });
+  if (s === 'nova') n.push({ id: 'g3', icon: 'megaphone', titulo: 'Behring Scholars 2027: inscrições abertas', texto: 'Inscrições até 15/11/2026. Veja os requisitos e inscreva-se.', data: '01/10/2026', acao: ['Ver programa', '#/programas/scholars'] });
+  else n.push({ id: 'g2', icon: 'calendar', titulo: 'Lembrete: inscrições do Behring Scholars terminam em 15/11', texto: 'Seu progresso está salvo. Continue de onde parou.', data: '01/10/2026', acao: state.insc.status === 'andamento' ? ['Continuar inscrição', `#/inscricao/${state.insc.etapa}`] : ['Acompanhar processo', '#/processo/scholars'] });
   return n;
 }
 const unreadCount = () => notices().filter(n => !state.readNotices.includes(n.id)).length;
@@ -276,13 +283,19 @@ const unreadCount = () => notices().filter(n => !state.readNotices.includes(n.id
 /* ------------------------------------------------------------------ */
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
+// No computador, o perfil fica só no nome do usuário (sem a aba repetida); no celular, a barra inferior
+// tem as quatro seções e o cabeçalho mantém o perfil e a ajuda.
 const NAV = [
   ['inicio', 'Início', 'home'],
   ['programas', 'Programas', 'grid'],
   ['documentos', 'Documentos', 'folder'],
   ['avisos', 'Avisos', 'bell'],
-  ['perfil', 'Perfil', 'user'],
+  ['ajuda', 'Ajuda', 'help'],
 ];
+const SECTIONS = { inicio: 'Início', programas: 'Programas', documentos: 'Meus documentos', avisos: 'Avisos', perfil: 'Perfil', ajuda: 'Ajuda' };
+// C04: a seção de origem continua destacada nas telas internas, e o breadcrumb e o Cancelar voltam para ela.
+const origin = def => (state.origin && SECTIONS[state.origin] ? state.origin : def);
+const originCrumb = def => { const o = origin(def); return [SECTIONS[o], `#/${o}`]; };
 function layout(active, content, head = '') {
   const unread = unreadCount();
   const pend = Object.values(state.docs).filter(d => d.status === 'fix' || d.status === 'todo').length;
@@ -290,17 +303,18 @@ function layout(active, content, head = '') {
     const n = id === 'avisos' ? unread : id === 'documentos' ? pend : 0;
     return n ? `<span class="count" aria-label="${n} ${id === 'avisos' ? 'não lidos' : 'pendentes'}">${n}</span>` : '';
   };
-  const links = cls => NAV.map(([id, label, ic]) =>
+  const links = cls => NAV.filter(([id]) => cls !== 'bottom' || id !== 'ajuda').map(([id, label, ic]) =>
     `<a href="#/${id}" ${active === id ? 'aria-current="page"' : ''}>${cls === 'bottom' ? icon(ic, 'ico-l') : ''}<span>${label}</span>${badge(id)}</a>`).join('');
   return `
   <header class="topbar on-dark">
     <div class="topbar-inner">
       <a class="brand" href="#/inicio"><img class="logo-light" src="assets/logo-fundacao-behring-branco.png" alt="Fundação Behring"><img class="logo-dark" src="assets/logo-fundacao-behring.png" alt="Fundação Behring"><span class="brand-sub">Portal do Aluno &amp; Candidato</span></a>
       <nav class="mainnav" aria-label="Principal">${links('top')}</nav>
-      <a class="user-chip" href="#/perfil" aria-label="Seu perfil: ${USER.nome}"><span class="avatar" aria-hidden="true">${USER.iniciais}</span><span class="name">${USER.primeiro}</span></a>
+      <a class="help-m" href="#/ajuda" ${active === 'ajuda' ? 'aria-current="page"' : ''}>${icon('help', 'ico-l')}<span class="sr-only">Ajuda</span></a>
+      <a class="user-chip" href="#/perfil" ${active === 'perfil' ? 'aria-current="page"' : ''} ><span class="avatar" aria-hidden="true">${USER.iniciais}</span><span class="name">${USER.primeiro}</span><span class="sr-only">${USER.primeiro}, seu perfil</span></a>
     </div>
   </header>
-  <main id="conteudo" tabindex="-1">${head}<div class="wrap">${content}</div></main>
+  <main id="conteudo" tabindex="-1">${head}<div class="wrap">${flashBanner(currentRoute)}${content}</div></main>
   <nav class="bottomnav" aria-label="Principal (celular)">${links('bottom')}</nav>
   ${protoPanel()}`;
 }
@@ -327,6 +341,24 @@ function band({ title, sub = '', crumbs, kicker = '', program = '', extra = '' }
   </div></section>`;
 }
 
+// C19: as menções a programas levam à página do processo; programas concluídos não têm página.
+const usedLinks = (list, prefix) => list.map(u => u === 'Scholars 2027'
+  ? `<a href="#/processo/scholars">${prefix ? 'Behring ' : ''}${u}</a>` : `<span>${prefix ? 'Behring ' : ''}${u}${u.startsWith('Academy') ? ' (concluído)' : ''}</span>`).join(', ');
+
+// C09: confirmação que fica na tela de destino até o usuário fechar, com o nome do arquivo enviado.
+function flashBanner(a) {
+  const f = state.flash;
+  if (!f || f.route !== a) return '';
+  return `<section class="flash" role="status" aria-labelledby="flash-t">${icon('check', 'ico-l')}<div class="txt"><strong id="flash-t">${f.titulo}</strong><p>${f.texto}</p>
+    ${f.arquivo ? `<div class="file-row">${icon('file')}<div><strong>${esc(f.arquivo)}</strong><div class="small muted">Enviado em ${state.today}</div></div><span class="spacer"></span>${previewBtn(f.arquivo)}</div>` : ''}</div>
+    <button class="btn btn-ghost" data-action="close-flash">${icon('x')} Fechar<span class="sr-only"> confirmação</span></button></section>`;
+}
+// Pré-visualização: abre o arquivo escolhido nesta sessão (URL local do navegador); depois de recarregar, é simulada.
+const fileURLs = {};
+const previewBtn = name => fileURLs[name]
+  ? `<a class="btn btn-ghost" href="${fileURLs[name]}" target="_blank" rel="noopener">${icon('eye')} Ver arquivo<span class="sr-only"> ${esc(name)} (abre em nova aba)</span></a>`
+  : `<button class="btn btn-ghost" data-action="toast" data-msg="Pré-visualização de ${esc(name)} (simulada no protótipo).">${icon('eye')} Ver arquivo<span class="sr-only"> ${esc(name)}</span></button>`;
+
 const panel = (title, body, { count, link, id } = {}) => `<section class="panel" ${id ? `aria-labelledby="${id}"` : ''}>
   <div class="panel-head"><h2 ${id ? `id="${id}"` : ''}>${title}</h2>${count != null ? `<span class="count-muted">(${count})</span>` : ''}${link ? `<a href="${link[1]}">${link[0]}</a>` : ''}</div>${body}</section>`;
 
@@ -334,16 +366,19 @@ const panel = (title, body, { count, link, id } = {}) => `<section class="panel"
 const STAGE_ICONS = ['edit', 'folder', 'search', 'chat', 'star'];
 function trail(etapas, stage, { attention = false, flag = '', compact = false } = {}) {
   return `<ol class="trail${compact ? ' compact' : ''}" aria-label="Etapas do processo">${etapas.map((e, i) => {
-    const [label, date] = Array.isArray(e) ? e : [e, ''];
+    const [label, date, href] = Array.isArray(e) ? e : [e, '', ''];
     const cls = i < stage ? 'done' : i === stage ? `current${attention ? ' attention' : ''}` : 'future';
     const sr = i < stage ? 'concluída' : i === stage ? 'etapa atual' : 'próxima';
     const ic = i < stage ? 'check' : i === stage && attention ? 'alert' : STAGE_ICONS[i] || 'star';
-    return `<li class="${cls}"><span class="node">${icon(ic)}</span>${i === stage && flag ? `<span class="flag">${flag}</span>` : ''}<span class="label">${label}</span>${date ? `<span class="date">${date}</span>` : ''}<span class="sr-only">(${sr})</span></li>`;
+    const inner = `<span class="node">${icon(ic)}</span>${i === stage && flag ? `<span class="flag">${flag}</span>` : ''}<span class="label">${label}</span>${date ? `<span class="date">${date}</span>` : ''}<span class="sr-only">(${sr})</span>`;
+    // Só as etapas já alcançadas levam a algum lugar; as futuras não têm aparência de botão.
+    return `<li class="${cls}">${href && i <= stage ? `<a class="trail-link" href="${href}">${inner}</a>` : inner}</li>`;
   }).join('')}</ol>`;
 }
 const SCHOLARS_STEPS = () => [
-  ['Inscrição', ['andamento', 'nova'].includes(state.insc.status) ? 'até 15/11' : `Enviada ${state.insc.enviadaEm.slice(0, 5)}`],
-  ['Análise documental', 'até 20/11'], ['Triagem', 'Dezembro'], ['Entrevista', 'Janeiro'], ['Resultado', 'Fevereiro'],
+  ['Inscrição', ['andamento', 'nova'].includes(state.insc.status) ? 'até 15/11' : `Enviada ${state.insc.enviadaEm.slice(0, 5)}`,
+    state.insc.status === 'andamento' ? `#/inscricao/${state.insc.etapa}` : '#/processo/scholars/historico'],
+  ['Análise documental', 'até 20/11', '#/documentos/scholars'], ['Triagem', 'Dezembro'], ['Entrevista', 'Janeiro'], ['Resultado', 'Fevereiro'],
 ];
 
 /* ------------------------------------------------------------------ */
@@ -375,10 +410,10 @@ function screenInicio() {
       <h2>Behring Scholars 2027</h2><p>Bolsas de estudo para estudantes de graduação em áreas de tecnologia.</p>
       <a class="btn btn-primary" href="#/programas">Ver programas ${icon('right')}</a></div>`;
   } else if (urgent) {
-    sub = `Falta pouco. ${t.length > 1 ? `Você tem ${t.length} tarefas, 1 delas urgente.` : 'Você tem 1 tarefa urgente.'}`;
-    spot = `<div class="spot fix"><div class="kick">${icon('alert')} Ação necessária · ${prazoText(urgent.prazo).replace('até ', '')}</div>
+    sub = `${t.length > 1 ? `Você tem ${t.length} tarefas. Comece pela correção.` : 'Você tem 1 correção para fazer.'}`;
+    spot = `<div class="spot fix"><div class="kick">${icon('alert')} Correção solicitada · ${prazoText(urgent.prazo).replace('até ', '')}</div>
       <h2>${urgent.titulo.replace('Corrigir', 'Corrija o')}</h2><p>${urgent.detalhe}</p>
-      <a class="btn btn-danger" href="${urgent.href}">Resolver agora ${icon('right')}</a></div>`;
+      <a class="btn btn-danger" href="${urgent.href}">Corrigir documento ${icon('right')}</a></div>`;
   } else if (t.length) {
     sub = state.insc.status === 'andamento' ? 'Sua inscrição no Behring Scholars 2027 está salva. Continue de onde parou.' : `Você tem ${t.length} tarefa${t.length > 1 ? 's' : ''} para fazer.`;
     spot = `<div class="spot"><div class="kick" style="color:var(--todo)">${icon('clock')} Próxima tarefa · ${prazoText(t[0].prazo).replace('até ', '')}</div>
@@ -403,8 +438,8 @@ function screenInicio() {
   </div>`;
 
   const journey = bolsa
-    ? panel('Bolsa Behring Scholars — entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${state.entregas.filter(x => x.status === 'done').length} de ${state.entregas.length} entregas concluídas</strong><span class="spacer"></span>${status('done', 'Bolsa ativa')}</div>
-        <div class="progress" role="img" aria-label="${state.entregas.filter(x => x.status === 'done').length} de ${state.entregas.length} entregas concluídas"><span style="width:${state.entregas.filter(x => x.status === 'done').length / state.entregas.length * 100}%"></span></div></div>`, { link: ['Ver bolsa', '#/bolsa'], id: 'jr-t' })
+    ? panel('Bolsa Behring Scholars — entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${entregasResumo()}</strong><span class="spacer"></span>${status('done', 'Bolsa ativa')}</div>
+        ${entregasBarra()}</div>`, { link: ['Ver bolsa', '#/bolsa'], id: 'jr-t' })
     : nova ? '' : panel('Sua jornada no Behring Scholars 2027', `<div class="panel-body">${trail(SCHOLARS_STEPS(), stage, { attention: hasFix(), flag: hasFix() ? '1 correção' : '' })}</div>`, { link: ['Abrir processo', '#/processo/scholars'], id: 'jr-t' });
 
   const todoPanel = panel('Para fazer agora', t.length ? `<div class="panel-body">${t.map(taskRow).join('')}</div>`
@@ -413,12 +448,12 @@ function screenInicio() {
       <div><h3 style="font-size:var(--fs-s)">${x.titulo}</h3><div class="meta">Resposta prevista até ${x.previsao.slice(0, 5)}</div><div class="small" style="font-weight:700;color:var(--wait)">Nenhuma ação necessária</div></div></article>`).join('')}</div>`
     : `<div class="panel-empty">${icon('hourglass', 'ico-l')}<span>Nada em análise no momento.</span></div>`, { count: w.length, id: 'wait-t' });
   const progs = panel('Seus programas', `<div class="panel-body"><ul class="list">
-      ${nova ? '' : `<li><div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">${bolsa ? 'Bolsista desde 02/2027' : `Etapa ${stage + 1} de 5`}</div></div>${bolsa ? status('done', 'Bolsa ativa') : hasFix() ? status('fix', 'Corrigir') : t.length ? status('todo', 'Para fazer') : status('wait', 'Em análise')}</li>`}
-      <li><div style="flex:1"><strong>Behring Academy 2024–2026</strong><div class="small muted">Programa concluído</div></div>${status('done', 'Concluído')}</li></ul></div>`, { id: 'pg-t' });
+      ${nova ? '' : `<li><div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">${bolsa ? 'Bolsista desde 02/2027' : `Etapa ${stage + 1} de 5`}</div></div>${bolsa ? status('done', 'Bolsa ativa') : hasFix() ? status('fix', 'Correção solicitada') : t.length ? status('todo', 'Para fazer') : status('wait', 'Em análise')}</li>`}
+      <li><div style="flex:1"><strong>Behring Academy 2024–2026</strong><div class="small muted">Programa concluído em 2026</div></div>${status('done', 'Concluído')}</li></ul></div>`, { id: 'pg-t' });
   const news = panel('Novidades da Fundação', `<div class="panel-body"><ul class="list">
       ${nova ? `<li>${icon('megaphone', 'ico-l')}<div style="flex:1"><strong>Behring Scholars 2027</strong><div class="small muted">Inscrições até 15/11/2026</div></div><a href="#/programas/scholars">Ver<span class="sr-only"> Behring Scholars</span></a></li>` : ''}
       <li>${icon('megaphone', 'ico-l')}<div style="flex:1"><strong>Behring Founders 2027</strong><div class="small muted">Inscrições até 30/11/2026</div></div><a href="#/programas/founders">Ver<span class="sr-only"> Behring Founders</span></a></li>
-      <li>${icon('calendar', 'ico-l')}<div style="flex:1"><strong>Behring Academy 2027</strong><div class="small muted">Abre em 01/02/2027</div></div><a href="#/programas/academy">Ver<span class="sr-only"> Behring Academy</span></a></li></ul></div>`, { id: 'nw-t' });
+      </ul></div>`, { id: 'nw-t' });
 
   return layout('inicio', `${kpis}${journey}<div class="grid-2 section"><div>${todoPanel}</div><div>${waitPanel}${progs}${news}</div></div>`, head);
 }
@@ -443,7 +478,8 @@ function screenProgramas() {
       <div class="prog-body">
         <div>${st}</div>
         <p style="margin:0">${p.resumo}</p>
-        <p class="small muted" style="margin:0">${p.situacao === 'abertas' ? `Inscrições até ${p.ate}` : `Inscrições abrem em ${p.ate}`}</p>
+        <p class="small muted" style="margin:0">${p.situacao === 'abertas' ? `Inscrições até ${p.ate}${daysLeft[p.ate] != null ? ` — faltam ${daysLeft[p.ate]} dias` : ''}` : `Inscrições abrem em ${p.ate}`}</p>
+        ${elegivel(p) ? '' : `<p class="small" style="margin:0;color:var(--fix);font-weight:700">${icon('alert')} Você não atende aos requisitos</p>`}
         <div class="prog-actions">
           ${m ? `<a class="btn btn-primary btn-block" href="${m.href}">${m.cta}</a>
             <a class="btn btn-secondary btn-block" href="#/programas/${id}">Ver detalhes e requisitos<span class="sr-only">: ${p.nome}</span></a>`
@@ -457,9 +493,12 @@ function screenProgramas() {
 function screenPrograma(id) {
   const p = PROGRAMS[id];
   if (!p) return screenNotFound();
-  const ok = p.requisitos.filter(r => r[1]).length;
+  const ok = p.requisitos.filter(r => r[1] === true).length;
+  const perfilFalta = p.requisitos.some(r => r[1] === false);
   let cta;
-  if (id === 'scholars' && state.insc.status === 'nova') {
+  if (!elegivel(p)) {
+    cta = `<a class="btn btn-secondary btn-block" href="#/programas">Ver outros programas</a>`;
+  } else if (id === 'scholars' && state.insc.status === 'nova') {
     cta = `<button class="btn btn-primary btn-block" data-action="start-insc">Começar inscrição</button><p class="small muted" style="text-align:center;margin-top:8px">Seus dados do perfil já vêm preenchidos.</p>`;
   } else if (id === 'scholars') {
     cta = state.insc.status === 'andamento'
@@ -477,15 +516,21 @@ function screenPrograma(id) {
         <p style="margin-top:var(--sp-3)">As regras completas, os critérios de seleção e o calendário estão no edital do programa.</p>
         <a href="#/programas/${id}" data-action="toast" data-msg="No protótipo, o edital em PDF não está disponível.">${icon('file')} Ler o edital (PDF, 320 KB)</a></div>`, { id: 'ed-t' })}
     </div><div>
-      ${panel('Você pode se inscrever?', `<div class="panel-body"><ul class="list elig">${p.requisitos.map(([r, okk, src]) => `<li class="${okk ? 'ok' : 'miss'}"><span class="mark">${icon(okk ? 'check' : 'alert')}</span><div><strong>${r}</strong><div class="small muted">${okk ? 'Atendido' : 'Falta'} · ${src}</div></div></li>`).join('')}</ul>
-        <p class="small" style="margin-top:var(--sp-3)"><strong>${ok} de ${p.requisitos.length}</strong> requisitos atendidos pelo seu perfil.</p>
-        ${ok < p.requisitos.length ? `<a href="#/perfil">Completar perfil ${icon('right')}</a>` : ''}
+      ${panel('Você pode se inscrever?', `<div class="panel-body">
+        ${elegivel(p) ? '' : `<div class="verdict bad">${icon('alert', 'ico-l')}<div><strong>Você não pode participar deste programa</strong><div class="small">${p.requisitos.find(r => r[1] === 'bloq')[2]}.</div></div></div>`}
+        <ul class="list elig">${p.requisitos.map(([r, st, src]) => {
+          const [cls, ic, txt] = st === true ? ['ok', 'check', 'Atendido'] : st === 'insc' ? ['info', 'edit', 'Na inscrição'] : st === 'bloq' ? ['bad', 'x', 'Não atendido'] : ['miss', 'alert', 'Falta no perfil'];
+          return `<li class="${cls}"><span class="mark">${icon(ic)}</span><div><strong>${r}</strong><div class="small muted">${txt} · ${src}</div></div></li>`;
+        }).join('')}</ul>
+        ${elegivel(p) ? `<p class="small" style="margin-top:var(--sp-3)">${perfilFalta ? `<strong>${ok} de ${p.requisitos.length}</strong> requisitos atendidos pelo seu perfil.` : `<strong>Você pode se inscrever.</strong>${p.requisitos.some(r => r[1] === 'insc') ? ' A renda é informada durante a inscrição.' : ''}`}</p>` : ''}
+        ${elegivel(p) && perfilFalta ? `<a href="#/perfil">Completar perfil ${icon('right')}</a>` : ''}
         <div style="margin-top:var(--sp-5)">${cta}</div></div>`, { id: 'el-t' })}
     </div></div>`;
-  return layout('programas', content, band({ title: p.nome, sub: `${p.resumo} ${p.situacao === 'abertas' ? `Inscrições abertas até ${p.ate}.` : `Inscrições abrem em ${p.ate}.`}`,
+  return layout('programas', content, band({ title: p.nome, sub: `${p.resumo} ${p.situacao === 'abertas' ? `Inscrições abertas até ${p.ate}${daysLeft[p.ate] != null ? ` (faltam ${daysLeft[p.ate]} dias)` : ''}.` : `Inscrições abrem em ${p.ate}.`}`,
     crumbs: [['Programas', '#/programas'], [p.nome]], program: id === 'academy' ? 'academy' : id === 'founders' ? 'founders' : '' }));
 }
 
+const elegivel = p => !p.requisitos.some(r => r[1] === 'bloq');
 const ETAPAS = ['Dados pessoais', 'Dados escolares', 'Perguntas', 'Documentos'];
 function inscSidebar(current) {
   const pend = inscPendencias();
@@ -522,7 +567,7 @@ function docSlot(key, label) {
     return `<div class="field" id="doc-${key}">${head}<div class="file-row">${icon('folder')}<div><strong>${state.docs[key].arquivo}</strong><div class="small muted">Usando o arquivo de Meus documentos</div></div><span class="spacer"></span><button class="btn btn-ghost" data-action="clear-insc-doc" data-doc="${key}">Trocar<span class="sr-only"> ${label}</span></button></div></div>`;
   }
   if (v) {
-    return `<div class="field" id="doc-${key}">${head}<div class="file-row">${icon('file')}<div><strong>${esc(v)}</strong><div class="small muted">Arquivo enviado</div></div><span class="spacer"></span><button class="btn btn-ghost" data-action="clear-insc-doc" data-doc="${key}">Remover<span class="sr-only"> ${label}</span></button></div></div>`;
+    return `<div class="field" id="doc-${key}">${head}<div class="file-row">${icon('file')}<div><strong>${esc(v)}</strong><div class="small muted">Arquivo enviado</div></div><span class="spacer"></span>${previewBtn(v)}<button class="btn btn-ghost" data-action="clear-insc-doc" data-doc="${key}">Remover<span class="sr-only"> ${label}</span></button></div></div>`;
   }
   return `<div class="field" id="doc-${key}">${head}
     ${dropzone(`insc-${key}`)}
@@ -571,7 +616,7 @@ function screenInscricao(n) {
     ${docSlot('historico', 'Histórico escolar do ensino médio')}
     ${docSlot('renda', 'Comprovante de renda familiar')}`;
   const next = n < 4 ? `#/inscricao/${n + 1}` : '#/inscricao/revisao';
-  return layout('programas', `
+  return layout(origin('programas'), `
     <div class="grid-sidebar">
       ${inscSidebar(n)}
       <section class="card" aria-labelledby="form-t">
@@ -589,16 +634,24 @@ function screenInscricao(n) {
 function screenRevisao() {
   if (state.insc.status !== 'andamento') return screenInscricao(1);
   const pend = inscPendencias();
+  const f = state.insc.f, d = state.insc.docs;
+  const docTxt = k => d[k] === 'reuse' ? `${state.docs[k].arquivo} (de Meus documentos)` : d[k] || '';
+  const dados = [
+    [['Nome completo', f.nome], ['Data de nascimento', f.nascimento], ['CPF', f.cpf], ['E-mail', f.email], ['Celular', f.telefone]],
+    [['Instituição', f.instituicao], ['Curso', f.curso], ['Período atual', f.periodo], ['Conclusão do ensino médio', f.conclusaoEM], ['Média geral do ensino médio', f.media]],
+    [['Renda familiar mensal', f.rendaFaixa], ['Pessoas que moram com você', f.pessoas], ['Motivação', f.motivacao.length > 140 ? f.motivacao.slice(0, 140) + '…' : f.motivacao]],
+    [['Documento de identidade', docTxt('identidade')], ['Histórico escolar do ensino médio', docTxt('historico')], ['Comprovante de renda familiar', docTxt('renda')]],
+  ];
   const items = ETAPAS.map((e, i) => {
     const p = pend.filter(x => x.etapa === i + 1);
+    const dl = `<dl class="review-list">${dados[i].map(([k, v]) => `<div><dt>${k}</dt><dd>${v ? esc(String(v)) : '<span class="missing">Não preenchido</span>'}</dd></div>`).join('')}</dl>`;
     return p.length
       ? `<li class="card tone-fix" style="list-style:none"><div class="row"><h3 style="margin:0;font-size:var(--fs-m)">${i + 1}. ${e}</h3><span class="spacer"></span>${status('fix', `Falta ${p.length}`)}</div>
-          <ul style="margin:8px 0 12px">${p.map(x => `<li>${x.texto}</li>`).join('')}</ul>
-          <a class="btn btn-danger" href="#/inscricao/${i + 1}" data-focus="${p[0].campo}">Resolver<span class="sr-only">: ${e}</span></a></li>`
-      : `<li class="card" style="list-style:none"><div class="row"><h3 style="margin:0;font-size:var(--fs-m)">${i + 1}. ${e}</h3><span class="spacer"></span>${status('done', 'Completo')}<a class="btn btn-ghost" href="#/inscricao/${i + 1}">${icon('edit')} Editar<span class="sr-only">: ${e}</span></a></div></li>`;
+          ${dl}<a class="btn btn-danger" href="#/inscricao/${i + 1}" data-focus="${p[0].campo}">Completar<span class="sr-only">: ${e}</span></a></li>`
+      : `<li class="card" style="list-style:none"><div class="row"><h3 style="margin:0;font-size:var(--fs-m)">${i + 1}. ${e}</h3><span class="spacer"></span>${status('done', 'Completo')}<a class="btn btn-ghost" href="#/inscricao/${i + 1}">${icon('edit')} Editar<span class="sr-only">: ${e}</span></a></div>${dl}</li>`;
   }).join('');
   const blocked = pend.length > 0;
-  return layout('programas', `
+  return layout(origin('programas'), `
     <div class="grid-sidebar">
       ${inscSidebar('revisao')}
       <section aria-label="Resumo da inscrição">
@@ -608,13 +661,13 @@ function screenRevisao() {
           <button class="btn btn-primary" data-action="submit-insc" ${blocked ? 'aria-disabled="true" aria-describedby="block-msg"' : ''}>Enviar inscrição</button>
         </div>
       </section>
-    </div>`, inscBand('Revisar antes de enviar', 'Confira as informações. Depois do envio, você acompanha a análise pelo portal.', 'Revisão'));
+    </div>`, inscBand('Revisar antes de enviar', 'Confira os dados de cada etapa. Para mudar algo, use "Editar". Depois do envio, você acompanha a análise pelo portal.', 'Revisão'));
 }
 
 function screenConfirmacao() {
   const spot = `<div class="spot ok"><div class="kick">${icon('check')} Inscrição recebida</div><h2 class="row" style="gap:8px">Protocolo ${state.insc.protocolo} ${help('protocolo')}</h2><p>Guarde este número caso precise falar com a Fundação.</p></div>`;
   const head = `<section class="band hero on-dark">${BARS}<div class="band-inner"><div><div class="kicker">Behring Scholars 2027</div><h1 tabindex="-1">Inscrição enviada!</h1><p>Recebemos sua inscrição. Agora a Fundação confere seus documentos.</p></div>${spot}</div></section>`;
-  return layout('inicio', panel('O que acontece agora', `<div class="panel-body">
+  return layout(origin('programas'), panel('O que acontece agora', `<div class="panel-body">
       ${trail(SCHOLARS_STEPS(), 1)}
       <ul class="list elig" style="margin-top:var(--sp-5)">
         <li class="info"><span class="mark">${icon('hourglass')}</span><div><strong>Análise documental até 20/11/2026</strong><div class="small muted">A Fundação confere seus documentos. Nenhuma ação necessária por enquanto.</div></div></li>
@@ -637,48 +690,50 @@ function screenProcesso() {
   } else {
     changes = `<li class="ok"><span class="mark">${icon('check')}</span><div><strong>Documentos recebidos</strong><div class="small muted">Comprovantes de renda e de matrícula em análise</div></div></li>`;
   }
-  if (fix) resume = { txt: 'Corrigir comprovante de renda', sub: `Prazo ${prazoText(fix[1].prazo)}`, href: `#/documentos/corrigir/${fix[0]}`, btn: 'Revisar' };
+  if (fix) resume = { txt: 'Corrigir comprovante de renda', sub: `Prazo ${prazoText(fix[1].prazo)}`, href: `#/documentos/corrigir/${fix[0]}`, btn: 'Corrigir' };
   else if (state.insc.status === 'andamento') resume = { txt: `Etapa ${state.insc.etapa} da inscrição — ${ETAPAS[state.insc.etapa - 1]}`, sub: 'Último salvamento às ' + state.insc.savedAt, href: `#/inscricao/${state.insc.etapa}`, btn: 'Continuar' };
   else if (todo.length) resume = { txt: todo[0].titulo, sub: prazoText(todo[0].prazo), href: todo[0].href, btn: todo[0].acao };
 
+  const nomes = l => l.map(([id]) => DOC_INFO[id].nome.toLowerCase()).join(' e o ');
+  const sc = Object.entries(state.docs).filter(([, d]) => d.usado.includes('Scholars 2027'));
+  const aprov = sc.filter(([, d]) => d.status === 'done'), anal = sc.filter(([, d]) => d.status === 'wait'), ped = sc.filter(([, d]) => d.status === 'todo');
+  const resto = [anal.length ? `O ${nomes(anal)} ${anal.length > 1 ? 'estão' : 'está'} em análise.` : '', aprov.length ? `O ${nomes(aprov)} já ${aprov.length > 1 ? 'foram aprovados' : 'foi aprovado'}.` : ''].filter(Boolean).join(' ');
   const statusAtual = state.insc.status === 'bolsa' ? ['Candidatura aprovada', 'Sua bolsa está ativa. As entregas periódicas ficam na área da bolsa.', 'done', 'Bolsa ativa']
     : state.insc.status === 'andamento' ? ['Inscrição em andamento', 'Complete as 4 etapas e envie a inscrição até 15/11/2026.', 'todo', 'Para fazer']
-    : fix ? ['Análise documental — ação necessária', 'A Fundação está conferindo seus documentos e pediu a correção do comprovante de renda. Os outros documentos seguem em análise.', 'fix', 'Corrigir']
-    : todo.length ? ['Análise documental — ação necessária', 'Envie os documentos pedidos para que a análise continue.', 'todo', 'Para fazer']
+    : fix ? ['Análise documental — ação necessária', `A Fundação pediu a correção do ${DOC_INFO[fix[0]].nome.toLowerCase()}${ped.length ? ` e o envio do ${nomes(ped)}` : ''}. ${resto}`, 'fix', 'Correção solicitada']
+    : todo.length ? ['Análise documental — ação necessária', `Envie o ${nomes(ped)} para que a análise continue. ${resto}`, 'todo', 'Para fazer']
     : ['Aguardando a Fundação — nenhuma ação necessária', 'A Fundação está analisando seus documentos. Ao final desta etapa, pode ser necessário corrigir alguma informação. Você será avisada.', 'wait', 'Em análise'];
 
   const content = `
+    <section class="card summary ${fix ? 'tone-fix' : ''}" aria-labelledby="sa-t">
+      <div class="row"><h2 id="sa-t" style="font-size:var(--fs-l);margin:0">Situação atual</h2>${status(statusAtual[2], statusAtual[3])}</div>
+      <p style="margin:var(--sp-3) 0 var(--sp-2)"><strong>${statusAtual[0]}</strong></p><p>${statusAtual[1]}</p>
+      ${resume ? `<div class="row summary-next"><div style="flex:1"><div class="small muted">Próximo passo</div><strong>${resume.txt}</strong><div class="small muted">${resume.sub}</div></div><a class="btn ${fix ? 'btn-danger' : 'btn-primary'}" href="${resume.href}">${resume.btn}<span class="sr-only">: ${resume.txt}</span></a></div>` : ''}
+      <div class="row small" style="margin-top:var(--sp-3)"><span>O que é a análise documental?</span>${help('analise')}<span>E a triagem?</span>${help('triagem')}</div>
+    </section>
     ${panel('Etapas do processo', `<div class="panel-body">${trail(SCHOLARS_STEPS(), stage, { attention: !!fix, flag: fix ? '1 correção' : '' })}</div>`, { id: 'tl-t' })}
     <div class="grid-2 section"><div>
       ${panel(`Desde a sua última visita (${state.lastVisit})`, `<div class="panel-body"><ul class="list elig">${changes}</ul></div>`, { id: 'ch-t' })}
-      ${resume ? `<section class="card ${fix ? 'tone-fix' : ''}" aria-labelledby="rs-t" style="margin-top:var(--sp-5)">
-        <h2 id="rs-t" style="font-size:var(--fs-m)">Você parou em</h2>
-        <div class="row"><div style="flex:1"><strong>${resume.txt}</strong><div class="small muted">${resume.sub}</div></div><a class="btn ${fix ? 'btn-danger' : 'btn-primary'}" href="${resume.href}">${resume.btn}<span class="sr-only">: ${resume.txt}</span></a></div>
-      </section>` : ''}
     </div><div>
-      ${panel('Status atual', `<div class="panel-body">${status(statusAtual[2], statusAtual[3])}
-        <p style="margin-top:var(--sp-3)"><strong>${statusAtual[0]}</strong></p><p>${statusAtual[1]}</p>
-        <div class="row small"><span>O que é a análise documental?</span>${help('analise')}</div>
-        <div class="row small" style="margin-top:8px"><span>E a triagem?</span>${help('triagem')}</div></div>`, { id: 'sa-t' })}
       ${panel('Atalhos', `<div class="panel-body">
         <a class="btn btn-secondary btn-block" href="#/documentos/scholars">${icon('folder')} Documentos do processo</a>
         <a class="btn btn-secondary btn-block" style="margin-top:var(--sp-3)" href="#/processo/scholars/historico">${icon('history')} Histórico</a>
         <a class="btn btn-ghost btn-block" style="margin-top:var(--sp-3)" href="#/processo/scholars" data-action="toast" data-msg="No protótipo, o canal de mensagens não está disponível.">${icon('message')} Dúvidas? Falar com a Fundação</a></div>`, { id: 'at-t' })}
     </div></div>`;
-  return layout('inicio', content, band({ kicker: 'Behring Scholars 2027', title: 'Sua inscrição', sub: 'Veja o que mudou enquanto você esteve fora e o que vem a seguir.',
-    crumbs: [['Início', '#/inicio'], ['Behring Scholars 2027']], extra: status(statusAtual[2], statusAtual[3]) }));
+  return layout(origin('inicio'), content, band({ kicker: 'Behring Scholars 2027', title: 'Sua inscrição', sub: 'Veja a situação atual, o que mudou enquanto você esteve fora e o que vem a seguir.',
+    crumbs: [originCrumb('inicio'), ['Behring Scholars 2027']] }));
 }
 
 function screenHistorico() {
   if (state.insc.status === 'nova') return screenPrograma('scholars');
   const ev = [];
   const r = state.docs.renda;
-  if (state.insc.status === 'bolsa') ev.push(['15/02/2027', 'Candidatura aprovada — bolsa ativa', '', 'done']);
+  if (state.insc.status === 'bolsa') ev.push(['15/02/2027', 'Candidatura aprovada — bolsa ativa', '', 'done', 'Aprovada']);
   // Inscrição enviada durante o teste (cenário de inscrição): só os eventos que já aconteceram até a data simulada.
   const fresh = state.scenario === 'inscricao' || state.scenario === 'nova';
   if (fresh && state.insc.status === 'enviada') {
     ev.push([state.insc.enviadaEm, 'Comprovante de renda enviado', r.arquivo, 'wait']);
-    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
+    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done', 'Enviada']);
   }
   if (!fresh && r.status === 'wait' && state.insc.status === 'enviada') ev.push([state.scenario === 'aguardando' ? '07/11/2026' : state.today, 'Correção enviada: comprovante de renda', r.arquivo, 'wait']);
   if (!fresh && state.insc.status !== 'andamento') {
@@ -686,36 +741,37 @@ function screenHistorico() {
     ev.push(['04/11/2026', 'Histórico escolar aprovado', 'Historico_escolar_EM.pdf', 'done']);
     ev.push(['04/11/2026', 'Documento pedido: comprovante de matrícula', 'Prazo: 20/11/2026', 'todo']);
     ev.push(['29/10/2026', 'Documento de identidade aprovado', 'RG_Kira_Almeida.pdf', 'done']);
-    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done']);
+    ev.push([state.insc.enviadaEm, 'Inscrição enviada', `Protocolo ${state.insc.protocolo}`, 'done', 'Enviada']);
   }
-  if (state.scenario === 'nova') ev.push([state.today, 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
+  if (state.scenario === 'nova') ev.push([state.today, 'Inscrição iniciada', 'Behring Scholars 2027', 'done', 'Concluído']);
   else {
-    ev.push(['20/10/2026', 'Etapa 1 da inscrição concluída', 'Dados pessoais', 'done']);
-    ev.push(['15/10/2026', 'Inscrição iniciada', 'Behring Scholars 2027', 'done']);
+    ev.push(['20/10/2026', 'Etapa 1 da inscrição concluída', 'Dados pessoais', 'done', 'Concluído']);
+    ev.push(['15/10/2026', 'Inscrição iniciada', 'Behring Scholars 2027', 'done', 'Concluído']);
   }
-  const label = { done: 'Concluído', fix: 'Corrigir', todo: 'Pedido', wait: 'Em análise' };
+  // C02: mesmo vocabulário de Documentos e do Início; eventos do processo (não de documentos) usam o próprio rótulo.
+  const label = { done: 'Aprovado', fix: 'Correção solicitada', todo: 'Para fazer', wait: 'Em análise' };
   const side = state.insc.status === 'bolsa' ? `${status('done', 'Bolsa ativa')}<p style="margin-top:var(--sp-3)">Sua candidatura foi aprovada. As entregas da bolsa estão na área da bolsa.</p>`
     : state.insc.status === 'andamento' ? `${status('todo', 'Para fazer')}<p style="margin-top:var(--sp-3)">Complete as 4 etapas e envie a inscrição até 15/11/2026.</p><a class="btn btn-primary" href="#/inscricao/${state.insc.etapa}">Continuar inscrição</a>`
-    : hasFix() ? `${status('fix', 'Corrigir')}<p style="margin-top:var(--sp-3)">Corrija o comprovante de renda até 13/11/2026 para continuar na análise documental.</p><a class="btn btn-danger" href="#/documentos/corrigir/renda">Resolver</a>`
+    : hasFix() ? `${status('fix', 'Correção solicitada')}<p style="margin-top:var(--sp-3)">Corrija o comprovante de renda até 13/11/2026 para continuar na análise documental.</p><a class="btn btn-danger" href="#/documentos/corrigir/renda">Corrigir documento</a>`
     : `${status('wait', 'Em análise')}<p style="margin-top:var(--sp-3)">A Fundação está analisando os documentos para verificar se estão de acordo com o edital.</p><p><strong>Previsão: 20/11/2026</strong></p>`;
-  return layout('inicio', `<div class="grid-2">
-      ${panel('Eventos', `<div class="panel-body"><ol class="list">${ev.map(([d, t, s, k]) => `<li style="align-items:flex-start"><strong style="min-width:96px;color:var(--ink)">${d}</strong><div style="flex:1"><strong>${t}</strong>${s ? `<div class="small muted">${s}</div>` : ''}</div>${status(k, label[k])}</li>`).join('')}</ol></div>`, { count: ev.length, id: 'ev-t' })}
+  return layout(origin('inicio'), `<div class="grid-2">
+      ${panel('Eventos', `<div class="panel-body"><ol class="list">${ev.map(([d, t, s, k, lb]) => `<li style="align-items:flex-start"><strong style="min-width:96px;color:var(--ink)">${d}</strong><div style="flex:1"><strong>${t}</strong>${s ? `<div class="small muted">${s}</div>` : ''}</div>${status(k, lb || label[k])}</li>`).join('')}</ol></div>`, { count: ev.length, id: 'ev-t' })}
       <div>${panel('Status atual', `<div class="panel-body">${side}</div>`, { id: 'sh-t' })}</div></div>`,
-    band({ kicker: 'Behring Scholars 2027', title: 'Histórico da candidatura', sub: 'Tudo o que aconteceu no seu processo, do mais recente ao mais antigo.', crumbs: [['Início', '#/inicio'], ['Behring Scholars 2027', '#/processo/scholars'], ['Histórico']] }));
+    band({ kicker: 'Behring Scholars 2027', title: 'Histórico da candidatura', sub: 'Tudo o que aconteceu no seu processo, do mais recente ao mais antigo.', crumbs: [originCrumb('inicio'), ['Behring Scholars 2027', '#/processo/scholars'], ['Histórico']] }));
 }
 
 let docFilter = 'todos';
 function screenDocumentos(scope) {
   const rows = Object.entries(state.docs).filter(([, d]) => d.status)
     .filter(([, d]) => scope !== 'scholars' || d.usado.includes('Scholars 2027'))
-    .filter(([, d]) => docFilter === 'todos' || (docFilter === 'pendentes' && (d.status === 'fix' || (d.status === 'todo' && !d.expiring))) || (docFilter === 'vencendo' && d.expiring));
+    .filter(([, d]) => docFilter === 'todos' || (docFilter === 'pendentes' && (d.status === 'fix' || d.status === 'todo')) || (docFilter === 'vencendo' && d.expiring));
   const action = (id, d) => {
-    if (d.status === 'fix') return `<a class="btn btn-danger" href="#/documentos/corrigir/${id}">Corrigir<span class="sr-only"> ${DOC_INFO[id].nome}</span></a>`;
+    if (d.status === 'fix') return `<a class="btn btn-danger" href="#/documentos/corrigir/${id}">Corrigir documento<span class="sr-only">: ${DOC_INFO[id].nome}</span></a>`;
     if (d.status === 'todo' && state.insc.status === 'andamento' && id === 'renda') return `<a class="btn btn-primary" href="#/inscricao/4">Enviar na inscrição</a>`;
     if (d.status === 'todo') return `<a class="btn btn-primary" href="#/documentos/enviar/${id}">${d.expiring ? 'Atualizar' : 'Enviar'}<span class="sr-only"> ${DOC_INFO[id].nome}</span></a>`;
     return `<button class="btn btn-ghost" data-action="toast" data-msg="Pré-visualização de ${d.arquivo} (simulada no protótipo).">${icon('eye')} Ver<span class="sr-only"> ${DOC_INFO[id].nome}</span></button>`;
   };
-  const count = f => Object.values(state.docs).filter(d => d.status && (f === 'pendentes' ? (d.status === 'fix' || (d.status === 'todo' && !d.expiring)) : d.expiring)).length;
+  const count = f => Object.values(state.docs).filter(d => d.status && (f === 'pendentes' ? (d.status === 'fix' || d.status === 'todo') : d.expiring)).length;
   const chip = (f, l) => `<button class="chip" data-action="filter" data-f="${f}" aria-pressed="${docFilter === f}">${l}</button>`;
   const content = `
     <div class="filters" role="group" aria-label="Filtrar documentos">${chip('todos', 'Todos')}${chip('pendentes', `Pendentes (${count('pendentes')})`)}${chip('vencendo', `Vencendo (${count('vencendo')})`)}</div>
@@ -724,15 +780,15 @@ function screenDocumentos(scope) {
         <thead><tr><th scope="col">Documento</th><th scope="col">Usado em</th><th scope="col">Estado</th><th scope="col">Ação</th></tr></thead>
         <tbody>${rows.map(([id, d]) => `<tr class="${d.status === 'fix' ? 'row-fix' : ''}">
           <td><span class="doc-name">${DOC_INFO[id].nome}</span><span class="small muted">${d.arquivo || DOC_INFO[id].formato + ', até ' + DOC_INFO[id].max + ' MB'}</span></td>
-          <td data-label="Usado em">${d.usado.join(', ')}</td>
+          <td data-label="Usado em">${usedLinks(d.usado)}</td>
           <td data-label="Estado">${status(d.status, d.label)}<div class="small" style="margin-top:6px">${d.motivo ? `<strong style="color:var(--fix)">Motivo:</strong> ${d.motivo}<br>` : ''}${d.prazo ? `Prazo: ${prazoText(d.prazo)}` : d.previsao ? `Resposta prevista até ${d.previsao}` : d.data || ''}</div></td>
           <td>${action(id, d)}</td></tr>`).join('')}</tbody></table>`
         : `<div class="panel-empty">${icon('check', 'ico-l')} Nenhum documento neste filtro.</div>`}
     </section>
     <p class="small muted" style="margin-top:var(--sp-3)">Formatos aceitos: PDF, JPG ou PNG, até 5 MB por arquivo.</p>`;
-  return layout('documentos', content, band({
+  return layout(scope === 'scholars' ? origin('documentos') : 'documentos', content, band({
     title: scope === 'scholars' ? 'Documentos do processo' : 'Meus documentos', kicker: scope === 'scholars' ? 'Behring Scholars 2027' : '',
-    sub: 'Envie uma vez e use em vários programas.', crumbs: scope === 'scholars' ? [['Início', '#/inicio'], ['Behring Scholars 2027', '#/processo/scholars'], ['Documentos']] : null,
+    sub: 'Envie uma vez e use em vários programas.', crumbs: scope === 'scholars' ? [originCrumb('documentos'), ['Behring Scholars 2027', '#/processo/scholars'], ['Documentos']] : null,
     extra: `<a class="btn btn-secondary" href="#/documentos/enviar/novo">${icon('upload')} Enviar novo documento</a>` }));
 }
 
@@ -748,22 +804,25 @@ function screenEnviar(id) {
       <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Tamanho máximo</strong><div class="small muted">${info.max} MB por arquivo</div></div></li>
       <li class="info"><span class="mark">${icon('eye')}</span><div><strong>O que deve aparecer</strong><div class="small muted">${info.conteudo}</div></div></li>
       ${d.prazo ? `<li class="miss"><span class="mark">${icon('calendar')}</span><div><strong>Prazo</strong><div class="small muted">${prazoText(d.prazo)}</div></div></li>` : ''}</ul></div>`, { id: 'rq-t' });
-  const usedIn = d.usado ? panel('Onde este documento é usado', `<div class="panel-body"><ul class="list">${d.usado.map(u => `<li>${icon('grid')}<span>Behring ${u}</span></li>`).join('')}</ul>
+  const usedIn = d.usado ? panel('Onde este documento é usado', `<div class="panel-body"><ul class="list">${d.usado.map(u => `<li>${icon('grid')}${usedLinks([u], true)}</li>`).join('')}</ul>
       <p class="small muted" style="margin:var(--sp-3) 0 0">Ao enviar uma nova versão, ela passa a valer para todos esses programas.</p></div>`, { id: 'us-t' }) : '';
-  return layout('documentos', `
+  return layout(origin('documentos'), `
     <div class="grid-split"><div>${reqs}${usedIn}</div>
       ${panel('Enviar arquivo', `<div class="panel-body">
-        ${isNew ? `<div class="field"><div class="field-label"><label for="tipo">Tipo de documento</label></div><select id="tipo"><option>Comprovante de residência</option><option>Certificado de curso</option><option>Outro</option></select></div>` : ''}
+        ${isNew ? `<div class="field"><div class="field-label"><label for="tipo">Tipo de documento <span class="req" aria-hidden="true">*</span></label></div>
+          <select id="tipo" data-novo="tipo" required><option value="">Selecione o tipo</option>${['Comprovante de residência', 'Certificado de curso', 'Outro'].map(o => `<option ${state.novo?.tipo === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="field" id="desc-field" ${state.novo?.tipo === 'Outro' ? '' : 'hidden'}><div class="field-label"><label for="tipo-desc">Qual é o documento? <span class="req" aria-hidden="true">*</span></label></div>
+          <input type="text" id="tipo-desc" data-novo="desc" value="${esc(state.novo?.desc || '')}" aria-describedby="tipo-desc-hint"><div class="field-hint" id="tipo-desc-hint">Exemplo: declaração de estágio</div></div>` : ''}
         ${pick ? fileRow(pick, `send-${id}`) : dropzone(`send-${id}`, true)}
         <div class="row" style="justify-content:flex-end;margin-top:var(--sp-5)">
-          <a class="btn btn-secondary" href="#/documentos">Cancelar</a>
+          <a class="btn btn-secondary" href="${originCrumb('documentos')[1]}">Cancelar</a>
           <button class="btn btn-primary" data-action="send-doc" data-doc="${id}" ${pick ? '' : 'aria-disabled="true" aria-describedby="send-hint"'}>${icon('upload')} Enviar</button>
         </div>
         ${pick ? '' : '<p class="small muted" id="send-hint" style="text-align:right;margin:8px 0 0">Escolha um arquivo para liberar o envio.</p>'}</div>`, { id: 'up-t' })}
-    </div>`, band({ title, sub: d.usado ? `Usado em: ${d.usado.join(', ')}` : 'O documento ficará disponível para todos os programas.', crumbs: [['Meus documentos', '#/documentos'], [title]] }));
+    </div>`, band({ title, sub: d.usado ? `Usado em: ${d.usado.join(', ')}` : 'O documento ficará disponível para todos os programas.', crumbs: [originCrumb('documentos'), [title]] }));
 }
 
-const fileRow = (f, target) => `<div class="file-row">${icon('file')}<div><strong>${esc(f.name)}</strong><div class="small muted">${f.size} · pronto para enviar</div></div><span class="spacer"></span><button class="btn btn-ghost" data-action="clear-file" data-target="${target}">Trocar arquivo</button></div>`;
+const fileRow = (f, target) => `<div class="file-row">${icon('file')}<div><strong>${esc(f.name)}</strong><div class="small muted">${f.size} · pronto para enviar</div></div><span class="spacer"></span>${previewBtn(f.name)}<button class="btn btn-ghost" data-action="clear-file" data-target="${target}">Trocar arquivo</button></div>`;
 
 function screenCorrigir(id) {
   const d = state.docs[id], info = DOC_INFO[id];
@@ -772,35 +831,48 @@ function screenCorrigir(id) {
       band({ title: 'Nenhuma correção pendente', crumbs: [['Meus documentos', '#/documentos'], ['Correção']] }));
   }
   const pick = state.pendingFile?.target === `fix-${id}` ? state.pendingFile : null;
-  return layout('documentos', `
+  return layout(origin('inicio'), `
     <section class="alert-banner" aria-labelledby="fix-t">${icon('alert', 'ico-l')}<div class="txt">
       <strong id="fix-t">Correção solicitada pela Fundação — ${prazoText(d.prazo)}</strong>
       <p><strong>Motivo:</strong> ${d.motivo}</p></div></section>
     <div class="grid-split"><div>
       ${panel('Como corrigir', `<div class="panel-body"><ul class="list elig">
         <li class="info"><span class="mark">${icon('file')}</span><div><strong>PDF ou foto nítida</strong><div class="small muted">Sem reflexos, sombras ou cortes nas bordas</div></div></li>
-        <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Até ${info.max} MB</strong><div class="small muted">Se o PDF estiver maior, divida em partes ou comprima</div></div></li>
+        <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Até ${info.max} MB</strong><div class="small muted">Junte todas as páginas em um único PDF. Se passar de ${info.max} MB, comprima o arquivo</div></div></li>
         <li class="info"><span class="mark">${icon('eye')}</span><div><strong>Nomes e valores visíveis</strong><div class="small muted">Todas as páginas, de todos os moradores da casa</div></div></li></ul></div>`, { id: 'cc-t' })}
-      ${panel('Arquivo anterior', `<div class="panel-body"><div class="file-row">${icon('file')}<div><strong>${d.arquivo}</strong><div class="small muted">Enviado em ${state.insc.enviadaEm} · recusado</div></div><span class="spacer"></span>${status('fix', 'Corrigir')}</div></div>`, { id: 'aa-t' })}
+      ${panel('Arquivo anterior', `<div class="panel-body"><div class="file-row">${icon('file')}<div><strong>${d.arquivo}</strong><div class="small muted">Enviado em ${state.insc.enviadaEm} · não aceito pela Fundação</div></div><span class="spacer"></span>${status('fix', 'Correção solicitada')}</div></div>`, { id: 'aa-t' })}
     </div>
       ${panel('Enviar o novo arquivo', `<div class="panel-body">
         ${pick ? fileRow(pick, `fix-${id}`) : dropzone(`fix-${id}`, true)}
         <div class="row" style="justify-content:flex-end;margin-top:var(--sp-5)">
-          <a class="btn btn-secondary" href="#/inicio">Cancelar</a>
+          <a class="btn btn-secondary" href="${originCrumb('inicio')[1]}">Cancelar</a>
           <button class="btn btn-primary" data-action="send-fix" data-doc="${id}" ${pick ? '' : 'aria-disabled="true" aria-describedby="fix-hint"'}>${icon('upload')} Enviar correção</button>
         </div>
         ${pick ? '' : '<p class="small muted" id="fix-hint" style="text-align:right;margin:8px 0 0">Escolha um arquivo para liberar o envio.</p>'}</div>`, { id: 'up-t' })}
-    </div>`, band({ kicker: 'Behring Scholars 2027', title: 'Corrigir documento', sub: info.nome, crumbs: [['Início', '#/inicio'], ['Corrigir documento']] }));
+    </div>`, band({ kicker: 'Behring Scholars 2027', title: 'Corrigir documento', sub: info.nome, crumbs: [originCrumb('inicio'), ['Corrigir documento']] }));
 }
 
 function screenAvisos() {
   const n = notices();
   return layout('avisos', n.map(x => {
     const unread = !state.readNotices.includes(x.id);
-    return `<article class="card notice-item ${unread ? 'unread' : ''}">${icon(x.icon, 'ico-l')}<div><h2 style="font-size:var(--fs-m);margin:0">${x.titulo}</h2><p style="margin:4px 0 0">${x.texto}</p></div>
-      <div class="small muted" style="text-align:right">${x.data}${unread ? '<br><span class="dot-unread" aria-hidden="true"></span><span class="sr-only">não lido</span>' : ''}</div></article>`;
+    return `<article class="card notice-item ${unread ? 'unread' : ''}">${icon(x.icon, 'ico-l')}<div><h2 style="font-size:var(--fs-m);margin:0">${x.titulo}${unread ? '<span class="sr-only"> (não lido)</span>' : ''}</h2><p style="margin:4px 0 0">${x.texto}</p>
+        <div class="row notice-actions">${x.acao ? `<a class="btn btn-secondary" href="${x.acao[1]}" data-read="${x.id}">${x.acao[0]}<span class="sr-only">: ${x.titulo}</span></a>` : ''}
+          ${unread ? `<button class="btn btn-ghost" data-action="read-one" data-id="${x.id}">${icon('check')} Marcar como lido<span class="sr-only">: ${x.titulo}</span></button>` : ''}</div></div>
+      <div class="small muted" style="text-align:right">${x.data}${unread ? '<br><span class="dot-unread" aria-hidden="true"></span>' : ''}</div></article>`;
   }).join(''), band({ title: 'Avisos', sub: `Os avisos também são enviados para ${USER.email}, mas ficam guardados aqui.`,
     extra: `<button class="btn btn-secondary" data-action="read-all">${icon('check')} Marcar todos como lidos</button>` }));
+}
+
+// C27: a entrega enviada fica "Em análise" até a Fundação aprovar; a que ainda não abriu não conta como pendência.
+function entregasResumo() {
+  const e = state.entregas, c = k => e.filter(x => x.status === k).length;
+  const fut = e.find(x => x.status === 'future');
+  return [`${c('done')} aprovada${c('done') === 1 ? '' : 's'}`, c('wait') ? `${c('wait')} em análise` : '', c('todo') ? `${c('todo')} para enviar` : '', fut ? `1 abre em ${fut.data.slice(-10)}` : ''].filter(Boolean).join(' · ');
+}
+function entregasBarra() {
+  const e = state.entregas, pct = k => e.filter(x => x.status === k).length / e.length * 100;
+  return `<div class="progress multi" role="img" aria-label="Entregas: ${entregasResumo()}"><span style="width:${pct('done')}%"></span><span class="wait" style="width:${pct('wait')}%"></span></div>`;
 }
 
 function screenBolsa() {
@@ -808,18 +880,18 @@ function screenBolsa() {
     return layout('inicio', `<div class="card"><p>Quando uma candidatura for aprovada, a área da bolsa aparecerá aqui, com o histórico preservado.</p><p class="small muted">Dica do protótipo: escolha o cenário "Bolsa ativa" no painel do canto inferior.</p></div>`,
       band({ title: 'Você ainda não tem uma bolsa ativa', crumbs: [['Início', '#/inicio'], ['Bolsa']] }));
   }
-  const e = state.entregas, done = e.filter(x => x.status === 'done').length;
+  const e = state.entregas;
   const rows = e.map(x => x.status === 'todo'
     ? taskRow({ tone: 'todo', icon: 'upload', titulo: x.nome, programa: 'Entrega periódica', prazo: x.prazo, acao: 'Enviar', href: `#/bolsa/enviar/${x.id}`, detalhe: 'PDF emitido pela universidade' })
-    : `<article class="task tone-${x.status === 'future' ? 'wait' : 'done'}"><span class="icon-badge">${icon(x.status === 'future' ? 'calendar' : 'check', 'ico-l')}</span><div><h3>${x.nome}</h3><div class="meta">${x.data}</div></div>${status(x.status, x.label)}</article>`).join('');
-  return layout('inicio', `<div class="grid-2"><div>
-      ${panel('Entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${done} de ${e.length} concluídas</strong></div>
-        <div class="progress" role="img" aria-label="${done} de ${e.length} entregas concluídas" style="margin-bottom:var(--sp-5)"><span style="width:${done / e.length * 100}%"></span></div>${rows}</div>`, { id: 'ent-t' })}
+    : `<article class="task tone-${x.status === 'future' ? 'future' : x.status}"><span class="icon-badge">${icon(STATUS_ICON[x.status], 'ico-l')}</span><div><h3>${x.nome}</h3><div class="meta">${x.data}</div></div>${status(x.status, x.label)}</article>`).join('');
+  return layout(origin('inicio'), `<div class="grid-2"><div>
+      ${panel('Entregas de 2027', `<div class="panel-body"><div class="row" style="margin-bottom:8px"><strong>${entregasResumo()}</strong></div>
+        <div style="margin-bottom:var(--sp-5)">${entregasBarra()}</div>${rows}</div>`, { id: 'ent-t' })}
     </div><div>
       ${panel('Sua bolsa', `<div class="panel-body"><ul class="list"><li><strong>Vigência</strong><span class="spacer"></span>2027–2030</li><li><strong>Próxima entrega</strong><span class="spacer"></span>31/08/2027</li><li><strong>Curso</strong><span class="spacer"></span>Ciência da Computação</li></ul></div>`, { id: 'sb-t' })}
       ${panel('Atalhos', `<div class="panel-body"><a class="btn btn-secondary btn-block" href="#/processo/scholars/historico">${icon('history')} Histórico da candidatura</a>
         <a class="btn btn-ghost btn-block" style="margin-top:var(--sp-3)" href="#/bolsa" data-action="toast" data-msg="No protótipo, o canal de mensagens não está disponível.">${icon('message')} Dúvidas? Falar com a Fundação</a></div>`, { id: 'ab-t' })}
-    </div></div>`, band({ kicker: 'Behring Scholars', title: 'Bolsa ativa', sub: 'Candidatura aprovada em 15/02/2027 · Universidade de São Paulo', crumbs: [['Início', '#/inicio'], ['Bolsa ativa']], extra: status('done', 'Bolsa ativa') }));
+    </div></div>`, band({ kicker: 'Behring Scholars', title: 'Bolsa ativa', sub: 'Candidatura aprovada em 15/02/2027 · Universidade de São Paulo', crumbs: [originCrumb('inicio'), ['Bolsa ativa']], extra: status('done', 'Bolsa ativa') }));
 }
 
 /* Envio de uma entrega periódica da bolsa: mesmo padrão das telas de envio de documento
@@ -837,7 +909,7 @@ function screenEntrega(id) {
       <li class="info"><span class="mark">${icon('upload')}</span><div><strong>Tamanho máximo</strong><div class="small muted">5 MB por arquivo</div></div></li>
       <li class="info"><span class="mark">${icon('eye')}</span><div><strong>O que deve aparecer</strong><div class="small muted">Seu nome, o semestre, as disciplinas cursadas e as notas</div></div></li>
       <li class="miss"><span class="mark">${icon('calendar')}</span><div><strong>Prazo</strong><div class="small muted">${prazoText(x.prazo)}</div></div></li></ul></div>`, { id: 'rq-t' });
-  return layout('inicio', `
+  return layout(origin('inicio'), `
     <div class="grid-split"><div>${reqs}</div>
       ${panel('Enviar arquivo', `<div class="panel-body">
         ${pick ? fileRow(pick, target) : dropzone(target, true)}
@@ -847,7 +919,7 @@ function screenEntrega(id) {
         </div>
         ${pick ? '' : '<p class="small muted" id="ent-hint" style="text-align:right;margin:8px 0 0">Escolha um arquivo para liberar o envio.</p>'}</div>`, { id: 'up-t' })}
     </div>`, band({ kicker: 'Bolsa Behring Scholars · Entrega periódica', title: x.nome, sub: 'Envie o documento pedido pela Fundação para manter a bolsa em dia.',
-      crumbs: [['Início', '#/inicio'], ['Bolsa ativa', '#/bolsa'], ['Enviar entrega']] }));
+      crumbs: [originCrumb('inicio'), ['Bolsa ativa', '#/bolsa'], ['Enviar entrega']] }));
 }
 
 function screenPerfil() {
@@ -861,24 +933,46 @@ function screenPerfil() {
           <label class="row" style="min-height:44px"><input type="checkbox" checked style="width:22px;height:22px"> Por e-mail</label>
           <label class="row" style="min-height:44px"><input type="checkbox" style="width:22px;height:22px"> Por SMS</label></div>`, { id: 'nt-t' })}</div>
       <div>${panel('Dados escolares', `<div class="panel-body"><div class="row" style="justify-content:flex-end">${edit}</div><ul class="list">${ro('Instituição', f.instituicao)}${ro('Curso', f.curso)}${ro('Período atual', f.periodo)}${ro('Conclusão do ensino médio', f.conclusaoEM)}${ro('Renda familiar', f.rendaFaixa || '<span style="color:var(--todo)">Não informada</span>')}</ul></div>`, { id: 'de-t' })}
-        ${panel('Acesso', `<div class="panel-body row"><button class="btn btn-secondary" data-action="toast" data-msg="Enviamos um link para redefinir sua senha.">Alterar senha</button>
+        ${panel('Acesso', `<div class="panel-body row"><button class="btn btn-secondary" data-action="toast" data-msg="Enviamos um link para redefinir sua senha para ${USER.email}. Ele vale por 1 hora.">Alterar senha</button>
           <button class="btn btn-ghost" data-action="logout">${icon('logout')} Sair</button></div>`, { id: 'ac-t' })}</div>
     </div>`, band({ title: USER.nome, sub: 'Seus dados são usados para preencher automaticamente as inscrições.', kicker: 'Seu perfil' }));
 }
 
 function screenLogin() {
   return `<div class="auth-wrap">
-    <section class="auth-side on-dark">${BARS}<img src="assets/logo-fundacao-behring-branco.png" alt="Fundação Behring">
-      <h1>Portal do Aluno &amp; Candidato</h1><p>Inscrições, documentos e acompanhamento dos programas da Fundação Behring em um só lugar.</p></section>
+    <header class="auth-side on-dark">${BARS}<img src="assets/logo-fundacao-behring-branco.png" alt="Fundação Behring">
+      <h1>Portal do Aluno &amp; Candidato</h1><p>Inscrições, documentos e acompanhamento dos programas da Fundação Behring em um só lugar.</p></header>
     <main class="auth-form" id="conteudo" tabindex="-1"><div class="card">
       <h2>Entrar</h2>
       <form data-action-form="login" novalidate>
         <div class="field"><div class="field-label"><label for="lg-email">E-mail</label></div><input id="lg-email" type="email" autocomplete="email" value="${USER.email}"></div>
-        <div class="field"><div class="field-label"><label for="lg-pass">Senha</label></div><input id="lg-pass" type="password" autocomplete="current-password" value="behring2027"></div>
+        <div class="field"><div class="field-label"><label for="lg-pass">Senha</label></div>
+          <div class="pass-wrap"><input id="lg-pass" type="password" autocomplete="current-password" value="behring2027"><button type="button" class="btn btn-ghost pass-toggle" data-action="toggle-pass" aria-pressed="false" aria-controls="lg-pass">${icon('eye')} Mostrar senha</button></div></div>
         <button class="btn btn-primary btn-block" type="submit">Entrar</button>
       </form>
-      <div class="row" style="justify-content:space-between;margin-top:var(--sp-4)"><a href="#/login" data-action="toast" data-msg="Enviamos um link de recuperação para o seu e-mail.">Esqueci minha senha</a><a href="#/login" data-action="toast" data-msg="No protótipo, use a conta de exemplo.">Criar conta</a></div>
+      <div class="row" style="justify-content:space-between;margin-top:var(--sp-4)"><a href="#/login" data-action="toast" data-msg="Enviamos um link de recuperação para ${USER.email}. Ele vale por 1 hora.">Esqueci minha senha</a><a href="#/login" data-action="toast" data-msg="No protótipo, use a conta de exemplo.">Criar conta</a></div>
     </div></main></div>${protoPanel()}`;
+}
+
+// C14: página de ajuda com perguntas frequentes, glossário e contato.
+function screenAjuda() {
+  const faq = [
+    ['Como sei se posso me inscrever em um programa?', 'Abra Programas e escolha "Ver detalhes e requisitos". O quadro "Você pode se inscrever?" compara os requisitos com o seu perfil e diz se falta alguma informação.'],
+    ['Preciso terminar a inscrição de uma vez?', 'Não. Cada campo é salvo automaticamente. Você pode sair e continuar depois pelo Início, até o fim do prazo do programa.'],
+    ['Um documento voltou para correção. O que faço?', 'O Início mostra a correção com o motivo. Use "Corrigir documento", envie um novo arquivo e acompanhe a análise em Meus documentos.'],
+    ['Quanto tempo demora a análise dos documentos?', 'A previsão aparece ao lado de cada documento em análise e na página do processo. Você é avisada por e-mail e em Avisos quando houver resposta.'],
+    ['Posso usar o mesmo documento em mais de um programa?', 'Sim. Os arquivos ficam em Meus documentos e podem ser reaproveitados na inscrição. Uma nova versão passa a valer para todos os programas em que o documento é usado.'],
+    ['Quais formatos de arquivo são aceitos?', 'PDF, JPG ou PNG, com até 5 MB. Se o documento tiver várias páginas, junte tudo em um único PDF.'],
+    ['Como envio as entregas da bolsa?', 'Depois da aprovação, a área "Bolsa ativa" mostra as entregas de cada semestre, com prazo. A entrega enviada fica em análise até a Fundação aprovar.'],
+  ];
+  return layout('ajuda', `<div class="grid-2"><div>
+      ${panel('Perguntas frequentes', `<div class="panel-body faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`, { id: 'fq-t' })}
+    </div><div>
+      ${panel('Termos usados no portal', `<div class="panel-body"><dl class="review-list">${Object.values(GLOSSARY).map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></div>`, { id: 'gl-t' })}
+      ${panel('Ainda com dúvida?', `<div class="panel-body"><p>A equipe da Fundação responde em até 2 dias úteis.</p>
+        <button class="btn btn-secondary btn-block" data-action="toast" data-msg="No protótipo, o canal de mensagens não está disponível.">${icon('message')} Falar com a Fundação</button></div>`, { id: 'ct-t' })}
+      ${panel('Sobre o portal', `<div class="panel-body"><p style="margin:0">O Portal do Aluno &amp; Candidato reúne as inscrições, os documentos e o acompanhamento dos programas da Fundação Behring. Este é um protótipo acadêmico, com dados fictícios.</p></div>`, { id: 'sb2-t' })}
+    </div></div>`, band({ title: 'Ajuda', sub: 'Respostas para as dúvidas mais comuns sobre inscrições, documentos e bolsas.' }));
 }
 
 function screenNotFound() {
@@ -888,7 +982,8 @@ function screenNotFound() {
 /* ------------------------------------------------------------------ */
 /* Roteador                                                            */
 /* ------------------------------------------------------------------ */
-const TITLES = { inicio: 'Início', programas: 'Programas', documentos: 'Documentos', avisos: 'Avisos', perfil: 'Perfil', inscricao: 'Inscrição', processo: 'Processo', bolsa: 'Bolsa', login: 'Entrar' };
+let currentRoute = '';
+const TITLES = { ajuda: 'Ajuda', inicio: 'Início', programas: 'Programas', documentos: 'Documentos', avisos: 'Avisos', perfil: 'Perfil', inscricao: 'Inscrição', processo: 'Processo', bolsa: 'Bolsa', login: 'Entrar' };
 function route() {
   // A rota vem do hash (#/inicio). Nas capturas para o Figma o hash é usado pelo script de captura,
   // então a rota pode vir também por ?route=inicio.
@@ -896,6 +991,10 @@ function route() {
   const hash = location.hash.startsWith('#/') ? location.hash.slice(2) : qRoute || 'inicio';
   const [a, b, c] = hash.split('/');
   if (!state.logged && a !== 'login') { location.hash = '#/login'; return; }
+  // Seções principais definem a origem; as telas internas mantêm o destaque e o "voltar" dela.
+  if (SECTIONS[a] && (!b || a === 'programas')) state.origin = a === 'programas' && b ? 'programas' : a;
+  if (state.flash && state.flash.route !== a) state.flash = null;
+  currentRoute = a; save();
   let html;
   switch (a) {
     case 'login': html = screenLogin(); break;
@@ -907,6 +1006,7 @@ function route() {
     case 'avisos': html = screenAvisos(); break;
     case 'bolsa': html = b === 'enviar' ? screenEntrega(c) : screenBolsa(); break;
     case 'perfil': html = screenPerfil(); break;
+    case 'ajuda': html = screenAjuda(); break;
     default: html = screenNotFound();
   }
   document.getElementById('app').innerHTML = html;
@@ -916,7 +1016,6 @@ function route() {
   document.body.classList.toggle('theme-academy', theme === 'academy');
   document.body.classList.toggle('theme-founders', theme === 'founders');
   updateHeader();
-  if (a === 'avisos') { state.readNotices = notices().map(n => n.id); save(); }
   const h1 = document.querySelector('main h1, main h2');
   if (!route.first && h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   route.first = false;
@@ -942,9 +1041,11 @@ function toast(msg) {
   document.querySelector('.toast')?.remove();
   const el = document.createElement('div');
   el.className = 'toast'; el.setAttribute('role', 'status');
-  el.innerHTML = `${icon('check')}<span>${msg}</span>`;
+  el.innerHTML = `${icon('check')}<span>${msg}</span><button type="button" class="toast-x" aria-label="Fechar mensagem">${icon('x')}</button>`;
+  el.querySelector('.toast-x').onclick = () => el.remove();
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  // Some sozinho após 8 s, mas não enquanto o mouse ou o foco estiverem sobre ela.
+  const t = () => setTimeout(() => (el.matches(':hover, :focus-within') ? t() : el.remove()), 8000); t();
 }
 const now = () => new Date().toTimeString().slice(0, 5);
 const fmtSize = b => b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
@@ -952,8 +1053,9 @@ const fmtSize = b => b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('
 function acceptFile(target, file) {
   const err = document.querySelector(`[data-file-error="${target}"]`);
   const ok = /\.(pdf|jpe?g|png)$/i.test(file.name);
-  if (!ok) { err.innerHTML = `<strong style="color:var(--fix-fg)">Formato não aceito (${esc(file.name.split('.').pop())}).</strong> Envie um arquivo PDF, JPG ou PNG.`; return; }
-  if (file.size > 5 * 1024 * 1024) { err.innerHTML = `<strong style="color:var(--fix-fg)">Arquivo muito grande (${fmtSize(file.size)}).</strong> O limite é 5 MB. Tente comprimir o PDF ou tirar uma nova foto.`; return; }
+  if (!ok) { err.innerHTML = `<strong class="err">${icon('alert')} Formato não aceito (${esc(file.name.split('.').pop())}).</strong> Envie um arquivo PDF, JPG ou PNG.`; return; }
+  if (file.size > 5 * 1024 * 1024) { err.innerHTML = `<strong class="err">${icon('alert')} Arquivo muito grande (${fmtSize(file.size)}).</strong> O limite é 5 MB. Tente comprimir o PDF ou tirar uma nova foto.`; return; }
+  fileURLs[file.name] = URL.createObjectURL(file);
   if (target.startsWith('insc-')) {
     state.insc.docs[target.slice(5)] = file.name; state.insc.savedAt = now(); save(); route();
     toast(`${file.name} salvo na inscrição.`);
@@ -973,6 +1075,8 @@ document.addEventListener('click', e => {
     pop.classList.toggle('open', open); helpBtn.setAttribute('aria-expanded', open);
     return;
   }
+  const readLink = e.target.closest('[data-read]');
+  if (readLink && !state.readNotices.includes(readLink.dataset.read)) { state.readNotices.push(readLink.dataset.read); save(); }
   const el = e.target.closest('[data-action]');
   if (!el) {
     const focusLink = e.target.closest('[data-focus]');
@@ -994,6 +1098,13 @@ document.addEventListener('click', e => {
     case 'logout': state.logged = false; save(); location.hash = '#/login'; break;
     case 'filter': docFilter = el.dataset.f; route(); break;
     case 'read-all': state.readNotices = notices().map(n => n.id); save(); route(); toast('Todos os avisos foram marcados como lidos.'); break;
+    case 'read-one': state.readNotices.push(el.dataset.id); save(); route(); document.querySelector('main h1')?.focus(); break;
+    case 'close-flash': state.flash = null; save(); route(); break;
+    case 'toggle-pass': {
+      const inp = document.getElementById('lg-pass'), show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show);
+      el.innerHTML = `${icon(show ? 'x' : 'eye')} ${show ? 'Ocultar senha' : 'Mostrar senha'}`; break;
+    }
     case 'pause': save(); location.hash = '#/inicio'; setTimeout(() => toast(`Progresso salvo às ${state.insc.savedAt}. Continue de onde parou quando quiser.`), 50); break;
     case 'reuse-none': toast('Você ainda não tem um comprovante de renda em Meus documentos. Envie um novo arquivo.'); break;
     case 'clear-insc-doc': state.insc.docs[el.dataset.doc] = null; save(); route(); break;
@@ -1006,20 +1117,26 @@ document.addEventListener('click', e => {
     case 'send-fix': {
       const id = el.dataset.doc;
       state.docs[id] = { ...state.docs[id], status: 'wait', label: 'Em análise', arquivo: state.pendingFile.name, previsao: '20/11/2026', data: `Enviado em ${state.today}`, motivo: null, prazo: null };
-      state.pendingFile = null; save(); location.hash = '#/inicio';
-      setTimeout(() => toast('Correção enviada. A Fundação vai analisar até 20/11/2026.'), 50); break;
+      state.flash = { route: 'inicio', titulo: 'Correção enviada', texto: `O ${DOC_INFO[id].nome.toLowerCase()} está em análise. A Fundação responde até 20/11/2026.`, arquivo: state.pendingFile.name };
+      state.pendingFile = null; save(); location.hash = '#/inicio'; break;
     }
     case 'send-doc': {
       const id = el.dataset.doc;
-      if (state.docs[id]) state.docs[id] = { ...state.docs[id], status: state.docs[id].expiring ? 'done' : 'wait', label: state.docs[id].expiring ? 'Válido' : 'Em análise', expiring: false, arquivo: state.pendingFile.name, previsao: '20/11/2026', data: `Enviado em ${state.today}`, prazo: null };
-      state.pendingFile = null; save(); location.hash = '#/documentos';
-      setTimeout(() => toast('Documento enviado. Você acompanha o estado em Meus documentos.'), 50); break;
+      if (id === 'novo') {
+        const tipo = state.novo?.tipo, desc = (state.novo?.desc || '').trim();
+        if (!tipo || (tipo === 'Outro' && !desc)) { toast(!tipo ? 'Escolha o tipo de documento.' : 'Descreva qual é o documento.'); document.getElementById(!tipo ? 'tipo' : 'tipo-desc')?.focus(); break; }
+      }
+      // D09: todo documento enviado fica "Em análise" até a resposta da Fundação.
+      if (state.docs[id]) state.docs[id] = { ...state.docs[id], status: 'wait', label: 'Em análise', expiring: false, arquivo: state.pendingFile.name, previsao: '20/11/2026', data: `Enviado em ${state.today}`, prazo: null };
+      const nomeDoc = id === 'novo' ? (state.novo.tipo === 'Outro' ? state.novo.desc : state.novo.tipo) : DOC_INFO[id].nome;
+      state.flash = { route: 'documentos', titulo: 'Documento enviado', texto: `${nomeDoc} está em análise. Resposta prevista até 20/11/2026.`, arquivo: state.pendingFile.name };
+      state.pendingFile = null; state.novo = null; save(); location.hash = '#/documentos'; break;
     }
     case 'deliver': {
       const it = state.entregas.find(x => x.id === el.dataset.id);
-      Object.assign(it, { status: 'done', label: 'Enviado', arquivo: state.pendingFile.name, data: `Entregue em ${state.today} · ${esc(state.pendingFile.name)}` });
-      state.pendingFile = null; save(); location.hash = '#/bolsa';
-      setTimeout(() => toast('Entrega enviada. Ela aparece como concluída no seu progresso.'), 50); break;
+      Object.assign(it, { status: 'wait', label: 'Em análise', arquivo: state.pendingFile.name, data: `Enviada em ${state.today} · resposta até 20/08/2027` });
+      state.flash = { route: 'bolsa', titulo: 'Entrega enviada', texto: `${it.nome} está em análise. A Fundação responde em até 10 dias.`, arquivo: state.pendingFile.name };
+      state.pendingFile = null; save(); location.hash = '#/bolsa'; break;
     }
   }
 });
@@ -1029,6 +1146,12 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  const nv = e.target.dataset.novo;
+  if (nv) {
+    state.novo = { ...(state.novo || {}), [nv]: e.target.value }; save();
+    if (nv === 'tipo') document.getElementById('desc-field').hidden = e.target.value !== 'Outro';
+    return;
+  }
   const k = e.target.dataset.field;
   if (!k) return;
   state.insc.f[k] = e.target.value; state.insc.savedAt = now(); save();
