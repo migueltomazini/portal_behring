@@ -99,6 +99,7 @@ a:hover { color: var(--navy); }
 .band.hero .band-inner { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--sp-6); align-items: center; padding-top: var(--sp-6); padding-bottom: var(--sp-7); }
 .band.hero h1 { font-size: var(--fs-hero); line-height: 1.02; letter-spacing: -.02em; }
 body.theme-academy { --theme: var(--academy); } body.theme-founders { --theme: var(--founders); }
+body.theme-academy .topbar:not(.is-scrolled) .avatar, body.theme-founders .topbar:not(.is-scrolled) .avatar { color: var(--theme); }
 .band.academy { background: var(--academy); } .band.founders { background: var(--founders); }
 .bars span { position: absolute; height: 14px; background: var(--cyan); }
 .bars span.w { background: #fff; }
